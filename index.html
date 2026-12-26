@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f3c069">
+<title>LEOPARD DAY · Leoparddag</title>
+<style>
+  :root { --pink: #ff5fa8; --ink: #4a2a18; --soft: #96694a; --moon: #ffe9b8; --night: #f3c069; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); font-family: ui-rounded, "Nunito", "Trebuchet MS", system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 4px solid #ffd23f; outline-offset: 3px; }
+  b, small { display: block; } small { font-weight: 600; color: var(--soft); font-size: .78em; }
+
+  #menu, #book, #rest { position: fixed; inset: 0; display: grid; place-items: center; padding: 12px; overflow: auto; touch-action: pan-y; }
+  #menu { background: radial-gradient(ellipse at center, rgba(255,214,130,.05), rgba(150,70,20,.4)); }
+  .card { background: rgba(255,252,246,.95); border-radius: 36px; padding: 18px 26px 20px; text-align: center; box-shadow: 0 18px 60px rgba(10,8,50,.5); max-width: 600px; width: 100%; }
+  h1 { margin: 0; font-size: clamp(28px, 6vw, 46px); color: #a8481c; line-height: 1.05; }
+  h1 small { font-size: .5em; margin-top: 2px; }
+  #cats { display: flex; gap: 10px; justify-content: center; margin: 12px 0 14px; }
+  #cats button { flex: 1; max-width: 170px; border-radius: 26px; background: #fdeccb; padding: 4px 6px 10px; border: 5px solid transparent; transition: transform .15s; }
+  #cats button.on { border-color: var(--pink); background: #ffe6f2; transform: scale(1.04); }
+  #cats img { width: 100%; max-width: 130px; aspect-ratio: 1; display: block; margin: 0 auto -8px; pointer-events: none; }
+  #cats b { font-size: 21px; } #cats span { font-size: 13px; line-height: 1.25; display: block; color: var(--soft); font-weight: 600; }
+  .big { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .big button { font-weight: 800; font-size: 24px; border-radius: 999px; padding: 13px 26px; color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,.14); }
+  .big button:active, #act:active { transform: translateY(3px); }
+  .big small { color: #fff; font-size: 14px; }
+  #play { background: #e03b8b; min-width: 200px; }
+  .row { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  .row > button, #lang button { min-height: 46px; border-radius: 999px; background: #fbe9c8; font-weight: 700; padding: 8px 16px; font-size: 16px; }
+  #lang { display: flex; gap: 4px; background: #fbe9c8; border-radius: 999px; padding: 3px; } #lang button { min-height: 40px; }
+  #lang button.on { background: #fff; color: #c42a78; box-shadow: 0 2px 6px rgba(60,40,120,.2); }
+  .tip { font-size: 14px; color: var(--soft); margin: 10px 0 0; line-height: 1.35; font-weight: 600; }
+  @media (max-height: 640px) { .tip { display: none; } #cats { margin: 6px 0 8px; } #cats img { max-width: 84px; } .card { padding: 10px 20px 12px; } .row { margin-top: 8px; } h1 { font-size: 28px; } .big button { padding: 8px 22px; font-size: 20px; } }
+  @media (max-height: 480px) { h1 { font-size: 24px; } h1 small { display: inline; margin-left: 8px; } #cats span { display: none; } #cats img { max-width: 74px; } #menu .card { max-width: 700px; } #cats button { padding: 0 6px 4px; } }
+  @media (max-width: 480px) { .card { padding: 16px 12px; } #cats { gap: 6px; } #cats button { padding: 2px 2px 8px; } #cats span { font-size: 12px; overflow-wrap: anywhere; } }
+
+  #animals { position: absolute; z-index: 1; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); width: 58px; height: 58px; border-radius: 50%; background: rgba(255,252,246,.92); display: grid; place-items: center; font-size: 28px; text-decoration: none; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+  #animals:focus-visible { outline: 4px solid #ffd23f; outline-offset: 3px; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #home { pointer-events: auto; position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); width: 58px; height: 58px; border-radius: 50%; background: rgba(255,252,246,.9); font-size: 28px; padding: 0; }
+  #meter { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 7px; background: rgba(255,252,246,.88); padding: 8px 14px; border-radius: 999px; }
+  #meter i { width: 32px; height: 32px; font-size: 22px; font-style: normal; display: grid; place-items: center; border-radius: 50%; border: 3px dashed #dcb98a; line-height: 1; }
+  #meter i::before { content: attr(data-i); opacity: .22; filter: grayscale(1); }
+  #meter i.on { background: #ffe27a; border: 3px solid #ffc21f; animation: pop .4s; } #meter i.on::before { opacity: 1; filter: none; }
+  @keyframes pop { 40% { transform: scale(1.5); } }
+  #act { pointer-events: auto; touch-action: none; position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 112px; height: 112px; border-radius: 50%; background: #e03b8b; color: #fff; font-weight: 800; font-size: 21px; line-height: 1.05; border: 5px solid #fff; box-shadow: 0 6px 0 rgba(0,0,0,.2); padding: 0; }
+  #act span { display: block; font-size: 34px; }
+  .bubble { position: absolute; left: 50%; transform: translateX(-50%); background: rgba(255,252,246,.95); border-radius: 28px; text-align: center; }
+  #hint { bottom: max(26px, env(safe-area-inset-bottom)); padding: 10px 24px; font-size: 20px; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translate(-50%, -6px); } }
+  #fact { top: calc(max(16px, env(safe-area-inset-top)) + 62px); width: min(620px, calc(100% - 28px)); display: flex; align-items: center; gap: 14px; padding: 12px 20px; text-align: left; font-size: 20px; line-height: 1.22; border: 5px solid #ffd23f; animation: drop .4s; }
+  #fact i { font-style: normal; font-size: 50px; line-height: 1; } #fact p { margin: 0; flex: 1; } #fact em { font-style: normal; font-weight: 800; color: #c42a78; white-space: nowrap; }
+  @keyframes drop { from { transform: translate(-50%, -40px); opacity: 0; } }
+  #fact.slim { width: max-content; max-width: min(460px, calc(100% - 24px)); gap: 8px; padding: 5px 14px 5px 10px; font-size: 15px; line-height: 1.15; border-width: 3px; border-radius: 20px; background: rgba(255,252,246,.82); } #fact.slim i { font-size: 24px; }
+  body.portrait #hint { font-size: 16px; padding: 7px 16px; bottom: 150px; width: max-content; max-width: 92%; }
+  body.portrait #meter { left: auto; right: 12px; transform: none; gap: 3px; padding: 8px; }
+  @media (max-width: 480px) { #meter i { width: 30px; height: 30px; font-size: 19px; } #fact { font-size: 17px; padding: 10px 14px; } #fact i { font-size: 38px; } }
+  @media (max-height: 480px) { #fact { font-size: 16px; padding: 7px 16px; } #fact i { font-size: 34px; } #act { width: 92px; height: 92px; font-size: 17px; } #act span { font-size: 26px; } #hint { font-size: 17px; } }
+
+  #quiz { pointer-events: auto; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100% - 24px)); background: rgba(255,252,246,.97); border-radius: 36px; padding: 16px 22px 14px; text-align: center; }
+  #quiz h2 { margin: 0 0 12px; font-size: clamp(20px, 4vw, 28px); color: #a8481c; line-height: 1.15; }
+  #quiz div { display: flex; gap: 14px; justify-content: center; }
+  #quiz button { flex: 1; border-radius: 28px; background: #fbe9c8; padding: 10px; font-size: 20px; border: 6px solid transparent; }
+  #quiz button i { display: block; font-style: normal; font-size: clamp(48px, 12vh, 90px); line-height: 1.15; }
+  #quiz button.yes { border-color: #37b36b; background: #dcf8e6; } #quiz button.no { opacity: .55; }
+  #quiz p { min-height: 2.5em; margin: 10px 0 0; font-size: 19px; line-height: 1.2; }
+
+  #book { background: rgba(110,50,20,.6); z-index: 4; }
+  #book .card { position: relative; } #bookx { position: absolute; right: 14px; top: 14px; width: 50px; height: 50px; border-radius: 50%; background: #fbe9c8; font-size: 20px; padding: 0; }
+  #pages { display: grid; grid-template-columns: repeat(9, 1fr); gap: 8px; margin: 14px 0; }
+  #pages > * { aspect-ratio: 1; border-radius: 18px; display: grid; place-items: center; font-size: clamp(24px, 5vw, 36px); padding: 0; background: #fbe9c8; } #pages span { color: #a797cf; font-weight: 800; }
+  #pages button { background: #fff0b8; } #pages button.on { background: #ffd1e6; outline: 4px solid var(--pink); }
+  #page { min-height: 5.2em; font-size: 20px; line-height: 1.25; }
+  @media (max-width: 480px) { #pages { grid-template-columns: repeat(4, 1fr); } }
+
+  #blink { position: fixed; inset: 0; background: #2a1a12; opacity: 0; pointer-events: none; transition: opacity .4s; z-index: 2; } #blink.on { opacity: 1; }
+  #hud { z-index: 1; } #menu { z-index: 3; } #rest { z-index: 7; background: rgba(38,42,112,.9); }
+  #filewarn { position: fixed; inset: 0; display: none; place-items: center; background: #fffcf6; padding: 24px; text-align: center; z-index: 9; }
+  #act.stop { background: #e8472f; animation: shake .3s infinite; } #act.go { background: #2f9e57; } #act b { font-size: 15px; line-height: 1.05; } #act small { color: #fff; font-size: 12px; }
+  @keyframes shake { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+  #paws { position: absolute; inset: auto 0 14% 0; display: flex; justify-content: space-between; padding: 0 9%; } #paws i { font-style: normal; font-size: clamp(56px, 17vmin, 110px); opacity: .28; filter: grayscale(1); transition: transform .12s; }
+  #paws i.on { opacity: 1; filter: drop-shadow(0 0 14px #fff) drop-shadow(0 0 5px #ffd23f); transform: scale(1.25); }
+  #lookarrow { position: absolute; top: 45%; font-size: 62px; animation: nudge .7s ease-in-out infinite alternate; filter: drop-shadow(0 2px 6px rgba(80,30,0,.5)); } #lookarrow.l { left: 14px; } #lookarrow.r { right: 14px; }
+  @keyframes nudge { to { transform: scale(1.25); } }
+  @media (max-height: 520px) and (orientation: landscape) { #meter { left: auto; right: 12px; transform: none; gap: 3px; padding: 6px; } #meter i { width: 28px; height: 28px; font-size: 18px; } #fact.slim { top: 12px; left: 84px; right: auto; width: calc(100% - 370px); max-width: 440px; transform: none; animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #hint, #fact { animation: none; } }
+</style>
+</head>
+<body data-mode="menu">
+<canvas id="game"></canvas>
+<div id="blink"></div>
+
+<div id="menu"><a id="animals" href="https://technicallytechnicaldesign.github.io/animal-games/" aria-label="Dyrespil · Animal Games">🐾</a><div class="card">
+  <h1>LEOPARD DAY<small>Leoparddag</small></h1>
+  <div id="cats"></div>
+  <div class="big">
+    <button id="play">▶ Snig dig!<small>Sneak!</small></button>
+  </div>
+  <div class="row">
+    <button id="bookbtn">📖 Leopardbogen · Leopard book <span id="bookn"></span></button>
+    <div id="lang"><button data-l="both">Dansk + English</button><button data-l="da">Dansk</button><button data-l="en">English</button></div>
+  </div>
+  <p class="tip">Hold fingeren nede for at gå · Hold your finger down to walk</p>
+</div></div>
+
+<div id="hud" hidden>
+  <button id="home" aria-label="Hjem · Home">🏠</button>
+  <div id="meter" hidden></div>
+  <div id="fact" class="bubble" hidden></div>
+  <div id="hint" class="bubble" hidden></div>
+  <button id="act"><span></span><b></b></button>
+  <div id="paws" hidden><i>🐾</i><i>🐾</i></div>
+  <div id="lookarrow" hidden></div>
+  <div id="quiz" hidden></div>
+</div>
+
+<div id="book" hidden><div class="card">
+  <button id="bookx" aria-label="Luk · Close">✕</button>
+  <h1>Leopardbogen<small>The leopard book</small></h1>
+  <div id="pages"></div><div id="page"></div>
+</div></div>
+
+<div id="filewarn"><p>This game needs to be opened from a web address, not as a file.</p></div>
+<script>if (location.protocol === 'file:') document.getElementById('filewarn').style.display = 'grid';</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
