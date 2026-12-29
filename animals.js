@@ -1,87 +1,70 @@
-// Everybody else: friends to find from the top of the tree, and visitors who would like some dinner.
+// Everybody else: friends to find from the top of the tree, and visitors at dinner time.
 import * as THREE from './vendor/three.module.js';
-import { gardenMat } from './materials.js';
-import { mergeColored, M, clamp } from './util.js';
-import { groundHeight, PERCH, WATER, BRANCH, trunkR } from './savanna.js';
+import { MAKE, TUBE, DARK, col, b, s, eyes, mesh } from './models.js';
+import { clamp } from './util.js';
+import { store } from './facts.js';
+import { groundHeight, PERCH, WATER, trunkR } from './savanna.js';
 
-const BALL = new THREE.SphereGeometry(1, 20, 14), FINE = new THREE.SphereGeometry(1, 72, 56), TUBE = new THREE.CylinderGeometry(1, 1, 1, 14), CONE = new THREE.ConeGeometry(1, 1, 14);
-const col = (h) => new THREE.Color(h), DARK = col('#2a1f30'), WHITE = col('#ffffff');
-const b = (c, x, y, z, sx, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => ({ geo: BALL, matrix: M(x, y, z, rx, ry, rz, sx, sy, sz), color: typeof c === 'string' ? col(c) : c });
-const s = (geo, c, x, y, z, sx, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => ({ ...b(c, x, y, z, sx, sy, sz, rx, ry, rz), geo });
-const eyes = (x, y, z, r) => [-1, 1].flatMap((k) => [b(WHITE, k * x, y, z, r, r * 1.1, r * 0.7), b(DARK, k * x, y, z + r * 0.45, r * 0.6, r * 0.7, r * 0.4), b(WHITE, k * x + r * 0.2, y + r * 0.3, z + r * 0.8, r * 0.18)]);
-const MAT = gardenMat({ side: THREE.DoubleSide }, { self: 0.18 });
-const mesh = (parts) => { const m = new THREE.Mesh(mergeColored(parts), MAT); m.castShadow = true; return m; };
-const legs = (c, foot, x, z, h, r) => [[-x, z], [x, z], [-x, -z], [x, -z]].flatMap(([a, d]) => [s(TUBE, c, a, h / 2, d, r, h, r), b(foot, a, 0.1, d + r * 0.3, r * 1.25, 0.13, r * 1.4)]);
-const _c = new THREE.Color();
+const shuffle = (l) => l.map((v) => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+// A pile of cards that remembers: everybody gets a turn before anybody comes twice, also tomorrow.
+function draw(key, pool, first = null) {
+  let pile = store.read(key, null)?.filter((id) => pool.includes(id)); const last = store.read(key + '-last', null);
+  if (!pile?.length) { const fresh = !pile; pile = shuffle(pool); if (fresh && first) pile = [...pile.filter((id) => id !== first), first]; else if (pile.length > 1 && pile[pile.length - 1] === last) pile.unshift(pile.pop()); }
+  const id = pile.pop(); store.write(key, pile); store.write(key + '-last', id); return id;
+}
 
-const MAKE = {
-  giraffe() { // with a scarf, because that is a lot of neck to keep warm
-    const gold = col('#f5c45e'), brown = col('#b06a34'), pat = (v) => (Math.sin(v.x * 7 + 1) + Math.sin(v.y * 8 + v.z * 3) + Math.sin(v.z * 9) > 0.35 ? brown : gold);
-    const h = new THREE.Group(); h.position.set(0, 5.5, 1.75);
-    h.add(mesh([b(gold, 0, 0, 0.1, 0.32, 0.3, 0.42), b('#fbe3b0', 0, -0.1, 0.5, 0.22, 0.18, 0.26), b(DARK, -0.08, -0.04, 0.74, 0.03), b(DARK, 0.08, -0.04, 0.74, 0.03), ...eyes(0.24, 0.1, 0.3, 0.1),
-      ...[-1, 1].flatMap((k) => [s(TUBE, gold, k * 0.12, 0.4, 0, 0.035, 0.35, 0.035), b(brown, k * 0.12, 0.6, 0, 0.07), b(gold, k * 0.4, 0.18, -0.05, 0.2, 0.08, 0.05, 0, 0, k * 0.3)])]));
-    const g = new THREE.Group(); g.add(h, mesh([s(FINE, pat, 0, 2.6, 0, 0.7, 0.72, 1.15), s(new THREE.CylinderGeometry(0.2, 0.42, 3.2, 32, 60), pat, 0, 4.05, 1.25, 1, 1, 1, 0.34), ...legs(gold, '#6b4a3a', 0.38, 0.75, 2.4, 0.13),
-      ...[0, 1, 2].map((i) => s(new THREE.TorusGeometry(0.34, 0.11, 8, 20), i % 2 ? '#ffffff' : '#ff4f6d', 0, 3.5 + i * 0.17, 1.06 + i * 0.06, 1, 1, 1, Math.PI / 2 + 0.34)), b('#ff4f6d', 0.32, 3.1, 1.25, 0.13, 0.5, 0.07, 0, 0, 0.2)]));
-    g.userData.head = h; return g;
-  },
-  elephant() { // in a rubber ring
-    const grey = '#a9adc4', h = new THREE.Group(); h.position.set(0, 2.5, 1.35);
-    const trunk = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.1, 0.55], [0, -0.7, 0.95], [0, -0.9, 1.35], [0, -0.35, 1.6], [0, 0.1, 1.55]].map((p) => new THREE.Vector3(...p))), 20, 0.17, 10);
-    h.add(mesh([b(grey, 0, 0.1, 0.15, 0.68, 0.7, 0.62), s(trunk, grey, 0, 0, 0, 1), ...eyes(0.34, 0.22, 0.62, 0.11), ...[-1, 1].flatMap((k) => [b(grey, k * 0.95, 0.15, -0.1, 0.62, 0.72, 0.1, 0, k * 0.35), b('#e3b3c2', k * 0.96, 0.12, -0.02, 0.45, 0.54, 0.08, 0, k * 0.35), s(CONE, '#fffaf0', k * 0.28, -0.35, 0.85, 0.08, 0.5, 0.08, 1.9)])]));
-    const g = new THREE.Group(), ring = (v) => (Math.sin(Math.atan2(v.y, v.x) * 5) > 0 ? _c.set('#ff5f7e') : _c.set('#ffffff'));
-    g.add(h, mesh([b(grey, 0, 1.9, 0, 1.12, 1.1, 1.45), ...legs(grey, '#8a8ea8', 0.6, 0.75, 1.5, 0.32), s(new THREE.TorusGeometry(1.2, 0.28, 12, 40), ring, 0, 1.7, -0.1, 1, 1, 1, Math.PI / 2), s(TUBE, grey, 0, 1.7, -1.55, 0.04, 0.9, 0.04, 0.2)]));
-    g.userData.head = h; return g;
-  },
-  zebra() { // still in its nightcap
-    const st = (v) => (Math.sin(v.z * 13 + Math.abs(v.x) * 3 + v.y * 2) > 0 ? WHITE : DARK), h = new THREE.Group(); h.position.set(0, 1.95, 1.1);
-    h.add(mesh([s(FINE, st, 0, 0, 0.1, 0.23, 0.26, 0.42, 0.4), b('#5a4a5c', 0, -0.2, 0.48, 0.17, 0.15, 0.17), ...eyes(0.17, 0.08, 0.27, 0.08), b(WHITE, -0.17, 0.32, -0.1, 0.07, 0.16, 0.04), b(WHITE, 0.17, 0.32, -0.1, 0.07, 0.16, 0.04),
-      s(CONE, (v) => (Math.sin(v.y * 20) > 0 ? _c.set('#6aa8ff') : _c.set('#ffffff')), 0.1, 0.52, -0.06, 0.2, 0.6, 0.2, 0, 0, -0.45), b(WHITE, 0.27, 0.82, -0.06, 0.09)]));
-    const g = new THREE.Group(); g.add(h, mesh([s(FINE, st, 0, 1.25, 0, 0.45, 0.47, 0.85), s(new THREE.CylinderGeometry(0.18, 0.3, 0.9, 24, 30), st, 0, 1.65, 0.85, 1, 1, 1, 0.55), ...legs(WHITE, DARK, 0.24, 0.55, 1, 0.085), s(TUBE, DARK, 0, 1.15, -0.9, 0.04, 0.7, 0.04, 0.25)]));
-    g.userData.head = h; return g;
-  },
-  hippo() { // bath time
-    const p = '#a98aa8', h = new THREE.Group(); h.position.set(0, 0.55, 0.9);
-    h.add(mesh([b(p, 0, 0.1, 0, 0.62, 0.52, 0.55), b('#c9a0b4', 0, -0.05, 0.55, 0.62, 0.38, 0.45), b(DARK, -0.2, 0.2, 0.86, 0.06), b(DARK, 0.2, 0.2, 0.86, 0.06), ...eyes(0.3, 0.52, 0.2, 0.13), b(p, -0.42, 0.6, -0.1, 0.13), b(p, 0.42, 0.6, -0.1, 0.13),
-      b((v) => (Math.sin(v.x * 12) * Math.sin(v.z * 12) > 0.3 ? _c.set('#ff6fb1') : _c.set('#d6f3ff')), 0, 0.68, -0.18, 0.52, 0.36, 0.45)]));
-    const g = new THREE.Group(); g.add(h, mesh([b(p, 0, 0.35, -0.6, 1, 0.75, 1.4), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => b('#f4fbff', Math.cos(i * 0.8) * (1.2 + 0.2 * (i % 2)), 0.12, Math.sin(i * 0.8) * 1.7 - 0.4, 0.24 + 0.08 * (i % 3)))])); g.userData.head = h; return g;
-  },
-  flamingo() { // one welly is enough when you only stand on one leg
-    const pink = '#ff86ae', h = new THREE.Group(); h.position.set(0, 2.55, 0.62);
-    h.add(mesh([b(pink, 0, 0, 0, 0.17, 0.17, 0.2), s(CONE, '#fff0e0', 0, -0.06, 0.25, 0.07, 0.24, 0.07, 1.9), b(DARK, 0, -0.14, 0.35, 0.05, 0.06, 0.05), ...eyes(0.11, 0.05, 0.12, 0.05)]));
-    const neck = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 1.7, 0.4], [0, 1.95, 0.85], [0, 2.3, 0.5], [0, 2.55, 0.6]].map((p) => new THREE.Vector3(...p))), 18, 0.075, 8);
-    const g = new THREE.Group(); g.add(h, mesh([b(pink, 0, 1.6, 0, 0.36, 0.34, 0.55), b('#ff5f94', 0, 1.62, -0.4, 0.25, 0.18, 0.35), s(neck, pink, 0, 0, 0, 1), s(TUBE, '#ff6f8f', 0.08, 0.75, 0, 0.035, 1.4, 0.035), s(TUBE, '#ff6f8f', -0.1, 1.2, 0.15, 0.03, 0.6, 0.03, 1), s(TUBE, '#ffd23f', 0.08, 0.28, 0, 0.12, 0.5, 0.12), b('#ffd23f', 0.08, 0.08, 0.1, 0.13, 0.1, 0.22)])); g.userData.head = h; return g;
-  },
-  penguin() { // very lost, with a suitcase
-    const ink = '#3a3f5c', h = new THREE.Group(); h.position.set(0, 1.45, 0);
-    h.add(mesh([b(ink, 0, 0, 0, 0.32, 0.3, 0.3), b(WHITE, 0, -0.04, 0.13, 0.24, 0.2, 0.2), s(CONE, '#ffa53b', 0, -0.04, 0.4, 0.08, 0.24, 0.08, Math.PI / 2), ...eyes(0.12, 0.07, 0.27, 0.07), b('#f7e08a', 0, 0.24, 0, 0.5, 0.05, 0.5), b('#f7e08a', 0, 0.32, 0, 0.25, 0.16, 0.25)]));
-    const g = new THREE.Group(); g.add(h, mesh([b(ink, 0, 0.75, 0, 0.46, 0.68, 0.42), b(WHITE, 0, 0.7, 0.12, 0.36, 0.58, 0.35), b(ink, -0.5, 0.85, 0, 0.1, 0.4, 0.2, 0, 0, -0.35), b(ink, 0.52, 0.8, 0, 0.1, 0.42, 0.2, 0, 0, 0.25), b('#ffa53b', -0.18, 0.06, 0.15, 0.17, 0.07, 0.25), b('#ffa53b', 0.18, 0.06, 0.15, 0.17, 0.07, 0.25),
-      s(new THREE.BoxGeometry(1, 1, 1), '#c9603f', 0.85, 0.32, 0.05, 0.3, 0.55, 0.75), s(new THREE.BoxGeometry(1, 1, 1), '#ffd23f', 0.85, 0.32, 0.05, 0.31, 0.57, 0.1), s(new THREE.TorusGeometry(0.12, 0.03, 8, 16), '#6b3a2a', 0.85, 0.64, 0.05, 1, 1, 1, 0, Math.PI / 2)])); g.userData.head = h; return g;
-  },
+// ---------- friends ----------
+const W = (da, en, swatch, icon) => ({ da, en, swatch, icon });
+const FRIENDS = {
+  giraffe: { side: 0.5, h: 6.4, word: W('giraf', 'giraffe', '#f5c45e', '\u{1F992}'), sound: 'hum' },
+  elephant: { side: 0.5, h: 4, word: W('elefant', 'elephant', '#a9adc4', '\u{1F418}'), sound: 'trumpet' },
+  zebra: { side: 0.8, h: 3.3, word: W('zebra', 'zebra', '#5a4a5c', '\u{1F993}'), sound: 'whinny' },
+  rhino: { side: 0.6, h: 2.6, size: 1.2, word: W('næsehorn', 'rhino', '#ff86be', '\u{1F98F}'), sound: 'snort' },
+  ostrich: { side: 0.5, h: 3.9, word: W('struds', 'ostrich', '#ff4f6d', '\u{1F45F}'), sound: 'honk' },
+  meerkats: { h: 5, size: 1.5, word: W('tre surikater', 'three meerkats', '#d9a86c', '\u{1F440}'), sound: 'giggle' },
+  tortoise: { side: 0.4, h: 2.6, size: 1.3, word: W('skildpadde', 'tortoise', '#a5b46a', '\u{1F422}'), sound: 'hum' },
+  hippo: { h: 2.2, size: 1.25, word: W('flodhest', 'hippo', '#c9a0b4', '\u{1F99B}'), sound: 'splash' },
+  flamingo: { h: 3.3, size: 1.15, word: W('flamingo', 'flamingo', '#ff86ae', '\u{1F9A9}'), sound: 'quack' },
+  crocodile: { h: 1.6, size: 1.25, side: 0.3, word: W('krokodille', 'crocodile', '#6fa35a', '\u{1F40A}'), sound: 'brush' },
+  polarbear: { h: 3.6, size: 1.1, word: W('isbjørn på ferie!', 'polar bear on holiday!', '#5fc8e8', '\u{1F366}'), sound: 'burp' },
+  cow: { side: 0.7, h: 3, size: 1.1, word: W('ko på rulleskøjter!', 'cow on roller skates!', '#ff5fa8', '\u{1F404}'), sound: 'moo' },
+  dino: { side: 0.4, h: 4.3, word: W('dinosaur?!', 'dinosaur?!', '#7cc46a', '\u{1F996}'), sound: 'growl' },
+  snowman: { h: 3, size: 1.15, word: W('snemand? Her?', 'snowman? Here?', '#9ad8ff', '\u{26C4}'), sound: 'aww' },
+  whale: { h: 3.6, word: W('hval i vandhul!', 'whale in a waterhole!', '#5f8fd0', '\u{1F40B}'), sound: 'whale' },
+  octopus: { h: 2.4, size: 1.05, word: W('blæksprutte!', 'octopus!', '#b48cff', '\u{1F419}'), sound: 'splash' },
+  duck: { h: 2.9, word: W('kæmpe badeand!', 'giant rubber duck!', '#ffd84a', '\u{1F986}'), sound: 'squeak' },
+  'penguin-case': { h: 2.4, word: W('faret vild!', 'very lost!', '#6aa8ff', '\u{1F427}'), sound: 'quack' },
+  'penguin-sledge': { h: 2.4, word: W('leder efter sne!', 'looking for snow!', '#6aa8ff', '\u{1F427}'), sound: 'quack' },
+  'penguin-beach': { h: 3.1, word: W('holder ferie!', 'on holiday!', '#6aa8ff', '\u{1F427}'), sound: 'quack' },
+  'penguin-map': { h: 2.4, word: W('stadig faret vild!', 'still lost!', '#6aa8ff', '\u{1F427}'), sound: 'quack' },
 };
-// where to look (degrees round from straight along the branch) and how far
-const FRIENDS = [
-  { id: 'giraffe', side: 0.5, a: 14, r: 19, h: 6.4, word: { da: 'giraf', en: 'giraffe', swatch: '#f5c45e', icon: '\u{1F992}' }, sound: 'hum' },
-  { id: 'elephant', side: 0.5, a: -24, r: 23, h: 4, word: { da: 'elefant', en: 'elephant', swatch: '#a9adc4', icon: '\u{1F418}' }, sound: 'trumpet' },
-  { id: 'zebra', side: 0.8, a: 50, r: 16, h: 3.3, word: { da: 'zebra', en: 'zebra', swatch: '#5a4a5c', icon: '\u{1F993}' }, sound: 'whinny' },
-  { id: 'hippo', x: WATER.x - 0.5, z: WATER.z + 0.5, size: 1.25, h: 2.2, word: { da: 'flodhest', en: 'hippo', swatch: '#c9a0b4', icon: '\u{1F99B}' }, sound: 'splash' },
-  { id: 'flamingo', x: WATER.x - 7, z: WATER.z + 1.5, size: 1.15, h: 3.3, word: { da: 'flamingo', en: 'flamingo', swatch: '#ff86ae', icon: '\u{1F9A9}' }, sound: 'quack' },
-  { id: 'penguin', a: 80, r: 12, size: 1.1, h: 2.4, word: { da: 'faret vild!', en: 'very lost!', swatch: '#6aa8ff', icon: '\u{1F427}' }, sound: 'quack' },
-].map((f) => ({ ...f, x: f.x ?? PERCH.x + Math.cos(f.a * Math.PI / 180) * f.r, z: f.z ?? PERCH.z + Math.sin(f.a * Math.PI / 180) * f.r }));
-export const PLACES = FRIENDS.map((f) => [f.x, f.z]);
+const LAND = ['giraffe', 'elephant', 'zebra', 'rhino', 'ostrich', 'meerkats', 'tortoise'], ODD = ['polarbear', 'cow', 'dino', 'snowman'], WET = ['hippo', 'flamingo', 'crocodile'], ODDWET = ['whale', 'octopus', 'duck'];
+const PENGUINS = Object.keys(FRIENDS).filter((id) => id.startsWith('penguin'));
+const build = (id) => { const [who, kit] = id.split('-'); return MAKE[who](kit); };
+// where to look: degrees round from straight along the branch, and how far
+const SPOTS = [[80, 12], [-5, 15], [50, 16], [14, 19], [-46, 19], [33, 22], [-24, 23]].map(([a, r]) => ({ r, x: PERCH.x + Math.cos(a * Math.PI / 180) * r, z: PERCH.z + Math.sin(a * Math.PI / 180) * r }));
+const POOL = [-3.4, 2.6].map((d) => ({ x: WATER.x + d, z: WATER.z + 0.8 }));
+export const PLACES = [...SPOTS, ...POOL].map((p) => [p.x, p.z]);
 
 export class Friends {
-  constructor(scene) {
-    this.list = FRIENDS.map((f) => {
-      const g = MAKE[f.id](); g.scale.setScalar(f.size || 1); g.position.set(f.x, f.id === 'hippo' ? 0 : groundHeight(f.x, f.z), f.z); g.rotation.y = Math.atan2(PERCH.x - f.x, PERCH.z - f.z) + 0.35 + (f.side || 0); scene.add(g);
-      return { ...f, g, turn: g.rotation.y, found: false, hopT: 9, top: new THREE.Vector3(f.x, f.h, f.z) };
-    });
+  constructor(scene) { this.scene = scene; this.made = {}; this.list = []; }
+  // a new crowd: four on the grass, one of them always the penguin, and two in the water
+  deal() {
+    for (const f of this.list) f.g.visible = false;
+    const dry = [draw('ld-penguin', PENGUINS), draw('ld-odd', ODD), ...new Set([draw('ld-land', LAND), draw('ld-land', LAND)])].sort((p, q) => FRIENDS[p].h - FRIENDS[q].h); // the small ones stand closest
+    const spots = shuffle(SPOTS).slice(0, 4).sort((p, q) => p.r - q.r), wet = shuffle([draw('ld-wet', WET), draw('ld-oddwet', ODDWET)]);
+    this.list = [...dry.map((id, i) => this.place(id, spots[i])), ...wet.map((id, i) => this.place(id, POOL[i], true))];
   }
-  reset() { for (const f of this.list) f.found = false; }
+  place(id, { x, z }, swim = false) {
+    const d = FRIENDS[id]; let g = this.made[id]; if (!g) { g = this.made[id] = build(id); this.scene.add(g); }
+    const y = swim ? 0 : groundHeight(x, z), size = d.size || 1, turn = Math.atan2(PERCH.x - x, PERCH.z - z) + 0.35 + (d.side || 0);
+    g.visible = true; g.position.set(x, y, z); g.scale.setScalar(size); g.rotation.y = turn; return { ...d, id, size, x, y, z, g, turn, swim, found: false, hopT: 9, top: new THREE.Vector3(x, d.h, z) };
+  }
   update(dt, t) {
     for (const f of this.list) {
-      f.hopT += dt; const k = f.hopT < 2 ? Math.exp(-f.hopT * 1.6) * Math.abs(Math.sin(f.hopT * 7)) : 0, z = f.size || 1;
-      f.g.position.y = (f.id === 'hippo' ? 0.05 * Math.sin(t * 1.4) : groundHeight(f.x, f.z)) + k * 0.9; f.g.scale.set(z, z * (1 + 0.012 * Math.sin(t * 1.7 + f.x)), z);
-      f.g.rotation.y = f.turn - (f.hopT < 3 ? 0.35 : 0) + (f.id === 'penguin' ? 0.5 * Math.sin(t * 0.8) : 0);
+      f.hopT += dt; const k = f.hopT < 2 ? Math.exp(-f.hopT * 1.6) * Math.abs(Math.sin(f.hopT * 7)) : 0, z = f.size;
+      f.g.position.y = f.y + (f.swim ? 0.05 * Math.sin(t * 1.4 + f.x) : 0) + k * 0.9; f.g.scale.set(z, z * (1 + 0.012 * Math.sin(t * 1.7 + f.x)), z);
+      f.g.rotation.y = f.turn - (f.hopT < 3 ? 0.35 : 0) + (f.id.startsWith('penguin') ? 0.5 * Math.sin(t * 0.8) : 0);
       f.g.userData.head.rotation.set(0.07 * Math.sin(t * 1.1 + f.z), 0.22 * Math.sin(t * 0.6 + f.x), 0);
     }
   }
@@ -99,29 +82,59 @@ function beast({ fur, mane, snout, spots }) {
 }
 const ladder = () => mesh([...[-0.55, 0.55].map((x) => s(TUBE, '#ff5fa8', x, 1.3, 0, 0.07, 2.6, 0.07)), ...[0, 1, 2, 3, 4].map((i) => s(TUBE, '#ffd23f', 0, 0.3 + i * 0.5, 0, 0.05, 1.1, 0.05, 0, 0, Math.PI / 2))]);
 const trampoline = () => mesh([s(TUBE, '#3a3f5c', 0, 0.5, 0, 1.05, 0.04, 1.05), s(new THREE.TorusGeometry(1.1, 0.11, 10, 36), '#ff5fa8', 0, 0.52, 0, 1, 1, 1, Math.PI / 2), ...[0, 1, 2, 3].map((i) => s(TUBE, '#ffd23f', Math.cos(i * 1.57 + 0.8), 0.25, Math.sin(i * 1.57 + 0.8), 0.05, 0.5, 0.05))]);
+const balloons = () => { const g = new THREE.Group(); ['#ff5f7e', '#ffd23f', '#5fc8e8'].forEach((c, i) => g.add(mesh([b(c, (i - 1) * 0.6, 1.5 + 0.35 * (i % 2), 0, 0.4, 0.48, 0.4), s(TUBE, '#fffaf0', (i - 1) * 0.3, 0.6, 0, 0.015, 1.3, 0.015, 0, 0, -(i - 1) * 0.45)]))); return g; };
+const bush = () => mesh([...Array.from({ length: 13 }, (_, i) => b(i % 2 ? '#6f9440' : '#93b850', Math.cos(i * 2.4) * 0.75, 0.15 + 0.5 * ((i * 7) % 5) / 4, 0.1 + Math.sin(i * 2.4) * 0.45, 0.5)), ...[0, 1, 2, 3].map((i) => b(i % 2 ? '#ff86be' : '#fffaf0', -0.7 + i * 0.45, 0.65 + 0.2 * (i % 2), 0.75, 0.1))]);
+// a guest is one of the friends, come to have a look at dinner
+function guest(who, size = 1) { const g = new THREE.Group(), body = MAKE[who](), o = body.userData; body.scale.setScalar(size); g.add(body); g.userData = { head: o.head, legs: o.legs || [], body }; return g; }
+const hyena = () => beast({ fur: '#c9a576', snout: '#6b4a3a', spots: true }), HY = W('hyæne', 'hyena', '#c9a576', '\u{1F43E}');
+const twig = () => mesh([s(TUBE, '#8a6044', 0, -0.12, 0.72, 0.03, 1.3, 0.03, 0, 0, Math.PI / 2), ...[-3, -2, -1, 1, 2, 3].map((i) => b('#7fb848', i * 0.2, -0.12 + 0.13 * (i % 2 ? 1 : -1), 0.75, 0.15, 0.1, 0.08))]);
+
+const THIEVES = {
+  ladder: { make: hyena, prop: ladder, x: 3.2, z: 1.5, sec: 6, word: HY, fact: 'hyena', sound: 'giggle' },
+  bounce: { make: hyena, prop: trampoline, x: 4, z: 1.7, sec: 7, word: HY, fact: 'hyena', sound: 'giggle' },
+  balloons: { make: hyena, prop: balloons, x: 4.2, z: 1.7, sec: 6.4, word: HY, fact: 'hyena', sound: 'giggle' },
+  bush: { make: hyena, prop: bush, x: 4.6, z: 1.8, sec: 6.6, word: W('en busk?', 'a bush?', '#93b850', '\u{1F33F}'), fact: 'hyena', sound: 'rustle' },
+  lion: { make: () => beast({ fur: '#eab35a', snout: '#fbe6c0', mane: true }), x: 0.2, z: 1.6, sec: 6, word: W('løve', 'lion', '#eab35a', '\u{1F981}'), fact: 'lion', sound: 'sniff' },
+};
+// These do not want the meat at all. offer: what the button says; no: what they answer; then: what happens next.
+const WANT = { icon: '\u{1F969}', da: "Vil du ha'?", en: 'Want some?' };
+const GUESTS = {
+  giraffe: { make: () => guest('giraffe', 1.1), prop: twig, x: 7.1, z: 1.8, wx: 4.7, word: FRIENDS.giraffe.word, sound: 'hum', offer: WANT, no: W('Adr! Kød!', 'Yuck! Meat!', '#ff8a6b', '\u{1F922}'), then: W('Mums! Blade!', 'Yum! Leaves!', '#7fb848', '\u{1F33F}'), thenSound: 'munch', fact: 'plant', stay: 5.6 },
+  elephant: { make: () => guest('elephant'), x: 5.4, z: 3, wx: 4.2, word: FRIENDS.elephant.word, sound: 'trumpet', offer: WANT, no: W('Nej tak!', 'No thank you!', '#a9adc4', '\u{1F645}'), then: W("Vil I ha' et bad?", 'Want a shower?', '#5fc8e8', '\u{1F6BF}'), thenSound: 'splash', fact: 'trunk', stay: 5.2 },
+  zebra: { make: () => guest('zebra', 1.1), x: 3.8, z: 2.4, word: FRIENDS.zebra.word, sound: 'munch', offer: WANT, no: W('En LEOPARD?!', 'A LEOPARD?!', '#5a4a5c', '\u{1F631}'), bolt: 1.2 },
+  penguin: { make: () => guest('penguin', 1.35), x: 3.2, z: 2.6, word: W('Er det Antarktis?', 'Is this Antarctica?', '#6aa8ff', '\u{1F427}'), sound: 'quack', offer: { icon: '\u{1F449}', da: 'Den vej!', en: 'That way!' }, no: W('Tusind tak!', 'Thanks a lot!', '#6aa8ff', '\u{1F427}'), stay: 2.4 },
+};
 
 export class Visitors {
-  constructor(scene) {
-    this.scene = scene; this.kinds = [
-      { id: 'ladder', g: beast({ fur: '#c9a576', snout: '#6b4a3a', spots: true }), prop: ladder(), x: 3.2, z: 1.5, sec: 6 },
-      { id: 'lion', g: beast({ fur: '#eab35a', snout: '#fbe6c0', mane: true }), prop: null, x: 0.2, z: 1.6, sec: 6 },
-      { id: 'bounce', g: beast({ fur: '#c9a576', snout: '#6b4a3a', spots: true }), prop: trampoline(), x: 4, z: 1.7, sec: 7 },
-    ];
-    for (const k of this.kinds) { k.g.visible = false; scene.add(k.g); if (k.prop) { k.prop.visible = false; scene.add(k.prop); } }
-    this.now = null;
+  constructor(scene) { this.scene = scene; this.kinds = {}; this.now = null; this.plan = []; }
+  // three visits a dinner: two who are after the meat, and one who really is not
+  lineup() { const T = Object.keys(THIEVES); this.plan = [draw('ld-thief', T), draw('ld-thief', T)]; this.plan.splice(Math.floor(Math.random() * 3), 0, draw('ld-guest', Object.keys(GUESTS), 'giraffe')); }
+  get(id) {
+    if (this.kinds[id]) return this.kinds[id]; const polite = id in GUESTS, d = polite ? GUESTS[id] : THIEVES[id], g = d.make(), prop = d.prop ? d.prop() : null; this.scene.add(g);
+    if (prop) (id === 'giraffe' ? g.userData.head : this.scene).add(prop); return (this.kinds[id] = { ...d, id, polite, g, prop });
   }
-  send(i) { const k = this.kinds[i % 3]; this.now = k; k.t = 0; k.state = 'come'; k.px = 15; k.hit = 0; k.g.visible = true; k.g.rotation.set(0, 0, 0); k.g.userData.body.rotation.set(0, 0, 0); if (k.prop) k.prop.visible = true; return k; }
+  send(i) { const k = this.get(this.plan[i % 3]); this.now = k; Object.assign(k, { t: 0, state: 'come', px: 15, hit: 0, up: 0, said: 0, did: false }); k.g.visible = true; k.g.rotation.set(0, 0, 0); if (k.prop) { k.prop.visible = !k.polite; k.prop.scale.set(1, 1, 1); k.prop.rotation.set(0, 0, 0); for (const c of k.prop.children) c.visible = true; } return k; }
   scare() { const k = this.now; if (!k || k.state === 'flee' || k.state === 'leave') return false; k.state = 'flee'; k.t = 0; k.y0 = k.g.position.y; return true; }
-  clear() { for (const k of this.kinds) { k.g.visible = false; if (k.prop) k.prop.visible = false; } this.now = null; }
-  // say(event): boing, scratch, fail, gone
+  offer() { const k = this.now; if (!k?.polite || k.state !== 'try' || k.said) return false; k.said = k.t; return true; }
+  clear() { for (const k of Object.values(this.kinds)) { k.g.visible = false; if (k.prop) k.prop.visible = false; } this.now = null; }
+  // say(event): try, no, then, bolt, boing, scratch, rustle, pop, thud, fail, gone
   update(dt, t, say) {
     const k = this.now; if (!k) return; k.t += dt;
     const { head, legs: L, body } = k.g.userData, run = k.state !== 'try'; let y = 0, z = k.z;
-    L.forEach((l, i) => { l.rotation.x = run ? Math.sin(t * (k.state === 'flee' ? 26 : 13) + (i % 3 ? Math.PI : 0)) * 0.75 : 0; });
-    head.rotation.set(0, 0, 0); body.rotation.set(0, 0, 0); body.position.y = 0;
+    L.forEach((l, i) => { l.rotation.x = run ? Math.sin(t * (k.state === 'flee' ? 26 : k.polite ? 8 : 13) + (i % 3 ? Math.PI : 0)) * (k.polite ? 0.45 : 0.75) : 0; });
+    head.rotation.set(0, 0, 0); body.rotation.set(0, 0, k.id === 'penguin' && run ? 0.16 * Math.sin(t * 12) : 0); body.position.y = 0;
     if (k.state === 'come') {
-      k.px = Math.max(k.x, k.px - dt * 5.2); k.g.rotation.y = -Math.PI / 2; if (k.prop) { k.prop.position.set(k.px + (k.id === 'ladder' ? 0 : 0), k.id === 'ladder' ? 1.7 : 1.5, z); k.prop.rotation.set(0, 0, k.id === 'ladder' ? 1.35 : 0.1); if (k.id === 'ladder') k.prop.position.x += 1.2; }
+      k.px = Math.max(k.x, k.px - dt * 5.2); k.g.rotation.y = -Math.PI / 2;
+      if (k.id === 'ladder') { k.prop.position.set(k.px + 1.2, 1.7, z); k.prop.rotation.set(0, 0, 1.35); } else if (k.id === 'bounce') { k.prop.position.set(k.px, 1.5, z); k.prop.rotation.set(0, 0, 0.1); } else if (k.id === 'balloons') k.prop.position.set(k.px, 1.4, z); else if (k.id === 'bush') k.prop.position.set(k.px, 0.75, z);
       if (k.px <= k.x) { k.state = 'try'; k.t = 0; say('try', k); }
+    } else if (k.state === 'try' && k.polite) {
+      if (!k.said && k.t > 5) k.said = k.t; const n = k.said ? k.t - k.said : -1; if (k.said && !k.hit) { k.hit = 1; say('no', k); }
+      const shake = n >= 0 && n < 1.4 ? 0.55 * Math.sin(n * 15) : 0;
+      if (k.id === 'penguin') { k.g.rotation.y = -0.4 + 0.5 * Math.sin(k.t * 1.6) * (n < 0 ? 1 : 0); head.rotation.x = -0.35; body.rotation.z = 0.05 * Math.sin(k.t * 5); if (n >= 0) y = 0.35 * Math.abs(Math.sin(n * 7)) * Math.max(0, 1 - n); }
+      else if (k.id === 'zebra') { k.g.rotation.y = -1; head.rotation.x = n < 0 ? 0.75 + 0.12 * Math.sin(k.t * 9) : -0.45; if (n >= 0) y = 0.5 * Math.max(0, Math.sin(n * 9)) * Math.max(0, 1 - n * 1.5); }
+      else { head.rotation.set(n < 0 ? 0.12 + 0.08 * Math.sin(k.t * 6) : k.did ? (k.id === 'giraffe' ? 0.1 * Math.sin(n * 14) : -0.45) : -0.1, shake, 0); }
+      if (k.then && n > 2.7 && !k.did) { k.did = true; if (k.prop) k.prop.visible = true; say('then', k); }
+      if (k.bolt && n > k.bolt) { this.scare(); say('bolt', k); } else if (k.stay && n > k.stay) { k.state = 'leave'; k.t = 0; }
     } else if (k.state === 'try') {
       const u = k.t;
       if (k.id === 'ladder') { // up all five rungs, and still nowhere near
@@ -130,14 +143,22 @@ export class Visitors {
       } else if (k.id === 'lion') { // a little way up, and all the way down
         const n = u % 2.9, up = clamp(n / 1.2, 0, 1), dn = clamp((n - 1.6) / 1, 0, 1); k.g.rotation.y = Math.PI; y = 1.7 * up * (1 - dn); z = trunkR(y) + 0.62; body.rotation.x = -1.35 * Math.min(1, up * 2) * (1 - Math.max(0, dn * 5 - 4));
         L.forEach((l, i) => { l.rotation.x = -0.7 + 0.5 * Math.sin(u * (dn > 0 && dn < 1 ? 40 : 12) + i * 2); }); if (dn > 0 && dn < 1 && k.hit !== Math.floor(u / 2.9) + 1) { k.hit = Math.floor(u / 2.9) + 1; say('scratch', k); }
+      } else if (k.id === 'balloons') { // up, up, pop, pop, pop
+        const gone = clamp(Math.floor((u - 2.8) / 0.7) + 1, 0, 3); k.up += ([3.1, 2.2, 1.1, 0][gone] - k.up) * Math.min(1, dt * (gone > 2 ? 9 : 1.6)); y = k.up; k.g.rotation.y = -1.1 + 0.25 * Math.sin(u * 1.5); body.rotation.x = -0.35 * Math.min(1, y);
+        L.forEach((l, i) => { l.rotation.x = Math.min(1, y) * 0.7 * Math.sin(u * 9 + i * 2); }); k.prop.position.set(k.x, y + 1.4, z); k.prop.rotation.z = 0.08 * Math.sin(u * 2);
+        if (gone > k.hit) { k.hit = gone; k.prop.children[gone - 1].visible = false; say('pop', k); if (gone === 3) say('thud', k); }
+      } else if (k.id === 'bush') { // nobody here but us bushes
+        const n = u / 1.1, h = Math.floor(n), f = n - h; k.g.rotation.y = -Math.PI / 2; if (h > k.hit) { k.hit = h; say('rustle', k); }
+        k.px = k.x - 0.55 * Math.min(4, h + clamp(f * 2, 0, 1)); y = f < 0.5 ? (h > 3 ? 1.5 : 0.45) * Math.sin(f * 2 * Math.PI) : 0; k.prop.position.set(k.px, 0.75 + y * 1.15, z); k.prop.rotation.z = f < 0.5 ? 0.06 * Math.sin(u * 20) : 0;
       } else { // so close, every single time
         k.prop.position.set(k.x, 0, z); k.prop.rotation.set(0, 0, 0); const n = (u % 1.15) / 1.15, h = 1.2 + Math.min(2.1, u * 0.6); y = 0.5 + 4 * n * (1 - n) * h; k.g.rotation.y = Math.PI * 0.12; body.rotation.x = -0.5 * Math.sin(n * Math.PI); L.forEach((l, i) => { l.rotation.x = Math.sin(n * Math.PI) * (i < 2 ? -2.2 : 0.9); });
         k.prop.scale.y = 1 - 0.25 * Math.max(0, 1 - n * 6); if (k.hit !== Math.floor(u / 1.15) + 1) { k.hit = Math.floor(u / 1.15) + 1; say('boing', k); }
       }
-      head.rotation.x = -0.35; if (u > k.sec) { k.state = 'leave'; k.t = 0; say('fail', k); }
+      if (k.id !== 'bush') head.rotation.x = -0.35; if (u > k.sec) { k.state = 'leave'; k.t = 0; say('fail', k); }
     } else {
       const fast = k.state === 'flee', hop = fast ? Math.max(0, 1 - k.t / 0.5) : 0; y = fast ? (k.y0 || 0) * hop + Math.sin(Math.min(1, k.t / 0.4) * Math.PI) * 0.8 : 0;
-      if (!fast || k.t > 0.35) k.px += dt * (fast ? 11 : 3.4); k.g.rotation.y = Math.PI / 2; head.rotation.x = fast ? 0 : 0.5; z = k.z + 0.5;
+      if (!fast || k.t > 0.35) k.px += dt * (fast ? 11 : 3.4); k.g.rotation.y = Math.PI / 2; head.rotation.x = fast || k.polite ? 0 : 0.5; z = k.z + (k.polite ? 0 : 0.5);
+      if (k.id === 'balloons') k.prop.position.y += dt * 4; if (k.id === 'bush') k.prop.position.y = Math.max(0.35, k.prop.position.y - dt * 3); // whatever they brought stays behind
       if (k.px > 17) { k.g.visible = false; if (k.prop) k.prop.visible = false; this.now = null; say('gone', k); return; }
     }
     k.g.position.set(k.px, y, z);

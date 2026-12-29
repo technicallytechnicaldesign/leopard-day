@@ -59,5 +59,11 @@ export class LeoSfx extends Sfx {
   hum() { this.tone({ f: [[0, 150], [0.4, 190], [1.1, 140]], dur: 1.1, vol: 0.2, type: 'triangle', wob: 4, wobHz: 5 }); }
   trumpet() { this.tone({ f: [[0, 260], [0.12, 520], [0.5, 640], [0.9, 380]], dur: 0.9, vol: 0.13, type: 'sawtooth', wob: 24, wobHz: 28, filter: 2100, q: 2 }); }
   whinny() { this.tone({ f: [[0, 900], [0.15, 1250], [0.9, 420]], dur: 0.9, vol: 0.09, type: 'sawtooth', wob: 110, wobHz: 13, filter: 2600, q: 2 }); }
+  snort() { for (const w of [0, 0.22]) this.puff({ hz: 520, dur: 0.17, vol: 0.32, when: w, q: 1 }); }
+  honk() { for (const w of [0, 0.25]) this.tone({ f: [[0, 300], [0.05, 390], [0.2, 280]], dur: 0.2, vol: 0.14, when: w, type: 'sawtooth', filter: 1500, q: 3 }); }
+  moo() { this.tone({ f: [[0, 130], [0.3, 185], [1.2, 118]], dur: 1.2, vol: 0.2, type: 'sawtooth', wob: 4, wobHz: 6, filter: 700, q: 3 }); }
+  growl() { this.tone({ f: [[0, 150], [0.2, 240], [0.9, 80]], dur: 0.9, vol: 0.2, type: 'sawtooth', wob: 40, wobHz: 27, filter: 900, q: 3 }); }
+  squeak() { for (const w of [0, 0.3]) this.tone({ f: [[0, 900], [0.08, 1700], [0.2, 1000]], dur: 0.2, vol: 0.1, when: w, type: 'triangle' }); }
+  brush() { for (let i = 0; i < 6; i++) this.puff({ hz: 3400 + (i % 2) * 900, dur: 0.09, vol: 0.12, when: i * 0.12, q: 2 }); }
   purr() { for (let i = 0; i < 4; i++) this.tone({ f: [62, 56], dur: 0.62, vol: 0.13, when: i * 0.72, type: 'sawtooth', wob: 9, wobHz: 25, filter: 260, q: 2 }); }
 }

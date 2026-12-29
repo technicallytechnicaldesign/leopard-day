@@ -76,8 +76,8 @@ const upright = () => innerWidth < innerHeight;
 // ---------- sneaking ----------
 const prey = { z: 0, state: 'trot', t: 0, spooks: 0 };
 function toSneak() {
-  S.phase = 'sneak'; S.t = 0; S.held = false; S.marks.clear(); S.idle = 0; land.set('dawn', 0.5); visitors.clear(); friends.reset(); confetti.stop(); cam.wz = 1;
-  Object.assign(prey, { z: TRAIL - 15, state: 'trot', t: -2, spooks: 0 }); steak.group.removeFromParent(); scene.add(steak.group); steak.setBites(0); steak.limp = 0; steak.group.scale.setScalar(1.35); steak.group.visible = true;
+  S.phase = 'sneak'; S.t = 0; S.held = false; S.marks.clear(); S.idle = 0; land.set('dawn', 0.5); visitors.clear(); confetti.stop(); cam.wz = 1;
+  Object.assign(prey, { z: TRAIL - 15, state: 'trot', t: -2, spooks: 0 }); steak.group.removeFromParent(); scene.add(steak.group); steak.setBites(0); steak.limp = 0; steak.peek = 0; steak.group.scale.setScalar(1.35); steak.group.visible = true;
   Object.assign(leo, { lie: 0, climb: 0, crouch: 0, walk: 0, full: 0, sleepy: 0, party: 0, wild: 0, lookX: 0, lookY: 0 }); leo.inner.quaternion.identity(); leo.group.position.set(0, 0, TRAIL); leo.group.rotation.set(0, Math.PI, 0); leo.fade(1);
   if (cub) { Object.assign(cub, { lie: 0, climb: 0, sleepy: 0, party: 0, full: 0 }); cub.inner.quaternion.identity(); cub.group.visible = true; cub.group.position.set(0.5, 0, TRAIL + 2.6); cub.group.rotation.set(0, Math.PI, 0); cub.fade(1); }
   sneakCam(); meter('', 0, 0); $('paws').hidden = true; $('lookarrow').hidden = true;
@@ -91,15 +91,16 @@ function sneak(dt) {
   if (going) { p.z -= 3.1 * leo.walk * dt; p.x = clamp(p.x + S.x * 1.4 * dt, -3, 3); if ((S.stepIn = (S.stepIn || 0) - dt) < 0) { S.stepIn = 0.3; sfx.step(Math.random()); } }
   // dinner trots along, then turns round to check
   const slow = prey.spooks > 2 ? 0.45 : 1;
-  if (prey.state === 'trot') { if (prey.z > 8) prey.z -= 1.3 * slow * dt; steak.trot = prey.z > 8 ? 0.6 : 0.15; steak.alert = 0; if (prey.t > 2.6 + (prey.gap || 0)) { prey.state = 'warn'; prey.t = 0; sfx.huh(); } }
-  else if (prey.state === 'warn') { steak.trot = 0; steak.alert = 1; if (prey.t > 0.75) { prey.state = 'look'; prey.t = 0; } }
+  if (prey.state === 'trot') { if (prey.z > 8) prey.z -= 1.3 * slow * dt; steak.trot = prey.z > 8 ? 0.6 : 0.15; steak.alert = 0; if (prey.t > 2.6 + (prey.gap || 0)) { prey.state = 'warn'; prey.t = 0; sfx.huh(); hint({ da: 'Stå stille, når den kigger!', en: 'Freeze when it looks!' }); } }
+  else if (prey.state === 'warn') { steak.trot = 0; steak.alert = 1; if (prey.t > 1.15) { prey.state = 'look'; prey.t = 0; } }
   else if (looking) {
     if (going && prey.t > 0.3 && leo.walk > 0.5) { // seen!
       prey.state = 'dash'; prey.t = 0; prey.spooks++; sfx.boing(); sfx.wheee(); word({ da: 'hov!', en: 'whoops!', swatch: '#ff5f7e', icon: '\u{1F62E}' }, _v.set(0, 2.5, prey.z), 1.7);
       hint({ da: 'Stå stille, når den kigger!', en: 'Freeze when it looks!' });
-    } else if (prey.t > 1.7) { prey.state = 'trot'; prey.t = 0; prey.gap = Math.random() * 1.4; if (!going || prey.spooks > 2) { S.froze = 1; once('hid', () => { teacher.tell('spots'); hint(null); word({ da: 'usynlig!', en: 'invisible!', swatch: '#8fd66a', icon: '\u{1F33E}' }, _v.copy(p).add(_w.set(0, 1.7, 0)), 1.3); }); } }
+    } else if (prey.t > 2) { prey.state = 'trot'; prey.t = 0; prey.gap = Math.random() * 1.4; hint(null); if (!going || prey.spooks > 2) { S.froze = 1; once('hid', () => { teacher.tell('spots'); hint(null); word({ da: 'usynlig!', en: 'invisible!', swatch: '#8fd66a', icon: '\u{1F33E}' }, _v.copy(p).add(_w.set(0, 1.7, 0)), 1.3); }); } }
   } else { steak.trot = 1.6; steak.alert = 1; if (prey.z > 8) prey.z -= 7 * dt; if (prey.t > 0.8) { prey.state = 'trot'; prey.t = 0; } }
-  const face = looking || prey.state === 'warn' && prey.t > 0.45 ? 0 : Math.PI; steak.group.rotation.y += wrap(face - steak.group.rotation.y) * Math.min(1, dt * 12); steak.group.position.set(Math.sin(prey.z * 0.35) * 0.7, groundHeight(0, prey.z), prey.z);
+  // it stops, turns where you can see it turn, and out come the eyes
+  const about = prey.state === 'look' || prey.state === 'warn' && prey.t > 0.4, gap = wrap((about ? 0 : Math.PI) - steak.group.rotation.y); steak.group.rotation.y += clamp(gap, -6.5 * dt, 6.5 * dt); steak.peek = about && Math.abs(gap) < 1.2 ? 1 : 0; steak.group.position.set(Math.sin(prey.z * 0.35) * 0.7, groundHeight(0, prey.z), prey.z);
   if (looking || prey.state === 'warn') act({ icon: '\u{270B}', da: 'STOP!', en: 'FREEZE!' }, 'stop'); else act({ icon: '\u{1F43E}', da: 'Hold!', en: 'Hold!' }, 'go');
   if (S.idle > 9 && !looking) { S.idle = 0; hint({ da: 'Hold fingeren nede og snig dig frem', en: 'Hold your finger down and sneak' }); }
   if (cub) followMum(dt, going);
@@ -107,7 +108,7 @@ function sneak(dt) {
 }
 function followMum(dt, going) { const c = cub.group.position, p = leo.group.position; c.x += (p.x + 0.95 + 0.2 * Math.sin(S.t * 1.5) - c.x) * Math.min(1, dt * 3); c.z += (p.z + 1.7 - c.z) * Math.min(1, dt * 3); cub.walk += ((going ? 1 : 0) - cub.walk) * Math.min(1, dt * 7); cub.crouch = leo.crouch * 0.8; once('tip', () => after(1.5, () => teacher.tell('tip'))); }
 function pounce() {
-  S.phase = 'pounce'; S.t = 0; S.from = leo.group.position.clone(); S.to = steak.group.position.clone(); act(null); hint(null); leo.fade(1); cub?.fade(1); sfx.wheee(); leo.say(0.7); leo.wild = 1;
+  S.phase = 'pounce'; S.t = 0; S.from = leo.group.position.clone(); S.to = steak.group.position.clone(); steak.peek = 0; act(null); hint(null); leo.fade(1); cub?.fade(1); sfx.wheee(); leo.say(0.7); leo.wild = 1;
 }
 function leap(dt) {
   const k = clamp(S.t / 0.65, 0, 1), to = S.to; leo.group.position.lerpVectors(S.from, to, k); leo.group.position.y = Math.sin(k * Math.PI) * 2.1; leo.walk = 0; leo.crouch = 0; leo.climb = 0.5 * Math.sin(k * Math.PI); steak.alert = 1;
@@ -152,7 +153,7 @@ function climbUp(dt) {
 const ears = new THREE.Group(); camera.add(ears); scene.add(camera);
 function dressEars() { ears.clear(); const l = new Leopard(kind); l.update(0.01, 0); l.head.position.set(0, 0, 0); l.head.rotation.set(0.1, Math.PI, 0); l.head.scale.setScalar(0.62); l.eyes.visible = false; ears.add(l.head); }
 function toLookout() {
-  S.phase = 'lookout'; S.t = 0; S.found = 0; S.yaw = -0.12; S.pitch = -0.2; S.seek = 0; S.on = null; S.onT = S.since = 0; S.hush = 0; land.set('day', 0.8); friends.reset(); leo.group.visible = false; if (cub) cub.group.visible = false; dressEars();
+  S.phase = 'lookout'; S.t = 0; S.found = 0; S.yaw = -0.12; S.pitch = -0.2; S.seek = 0; S.on = null; S.onT = S.since = 0; S.hush = 0; land.set('day', 0.8); friends.deal(); leo.group.visible = false; if (cub) cub.group.visible = false; dressEars();
   meter('\u{1F440}', 0, FIND); act(null); hint({ da: 'Træk for at kigge rundt', en: 'Drag to look around' }); teacher.tell('view'); lookCam();
 }
 const lookCam = () => { const c = Math.cos(S.pitch); look(PERCH.x, PERCH.y, PERCH.z, PERCH.x + Math.cos(S.yaw) * c * 5, PERCH.y + Math.sin(S.pitch) * 5, PERCH.z + Math.sin(S.yaw) * c * 5, 14); };
@@ -163,7 +164,7 @@ function lookAround(dt) {
   if (keys.has('ArrowLeft')) drag(9, 0); if (keys.has('ArrowRight')) drag(-9, 0);
   const left = friends.list.filter((f) => !f.found); let near = null, d = 9; for (const f of left) { const a = Math.abs(wrap(angleTo(f) - S.yaw)); if (a < d) { d = a; near = f; } }
   if (S.on && S.hush > 0) { S.yaw += wrap(angleTo(S.on) - S.yaw) * Math.min(1, dt * 4); S.pitch += (Math.atan2(S.on.h * 0.85 - PERCH.y, Math.hypot(S.on.x - PERCH.x, S.on.z - PERCH.z)) - S.pitch) * Math.min(1, dt * 4); cam.wz = 0.62; } else cam.wz = 1;
-  if (S.hush <= 0 && near && d < 0.13 + 0.4 * easy && S.t > 1.2) { if ((S.onT += dt) > 0.35 - 0.3 * easy) find(near); } else S.onT = 0;
+  if (S.found < FIND && S.hush <= 0 && near && d < 0.13 + 0.4 * easy && S.t > 1.2) { if ((S.onT += dt) > 0.35 - 0.3 * easy) find(near); } else S.onT = 0;
   const arrow = $('lookarrow'), lost = S.seek > 4 && near && S.hush <= 0 && S.found < FIND; arrow.hidden = !lost; if (lost) { const right = wrap(angleTo(near) - S.yaw) > 0; arrow.className = right ? 'r' : 'l'; arrow.textContent = right ? '\u{1F449}' : '\u{1F448}'; }
   if (S.since > 11 && near) S.yaw += clamp(wrap(angleTo(near) - S.yaw) * 3, -0.6, 0.6) * dt; // still nothing? her head turns by itself
   const h = upright() ? -0.95 : -0.78; ears.position.set(0.05 * Math.sin(S.t * 1.2), h * cam.zoom + 0.012 * Math.sin(S.t * 2), -1.45); ears.scale.setScalar(cam.zoom); lookCam();
@@ -175,12 +176,12 @@ function find(f) {
 
 // ---------- dinner time, with visitors ----------
 function toGuard() {
-  S.phase = 'guard'; S.t = 0; S.bites = 0; S.sent = 0; S.idle = 0; cam.wz = 1; ears.clear(); $('lookarrow').hidden = true; leo.group.visible = true; perch(); meter('\u{1F969}', 0, BITES); hint({ da: 'Tryk og tag en bid!', en: 'Tap and take a bite!' }); teacher.tell('safe'); eatButton();
+  S.phase = 'guard'; S.t = 0; S.biteIn = 0; S.roarIn = 0; S.bites = 0; S.sent = 0; S.idle = 0; visitors.lineup(); cam.wz = 1; ears.clear(); $('lookarrow').hidden = true; leo.group.visible = true; perch(); meter('\u{1F969}', 0, BITES); hint({ da: 'Tryk og tag en bid!', en: 'Tap and take a bite!' }); teacher.tell('safe'); eatButton();
 }
 function perch() {
   S.held = false;
   Object.assign(leo, { climb: 0, walk: 0, crouch: 0, lie: 1, wild: 0.1, lookX: 0.05, lookY: 0.35 }); leo.inner.quaternion.identity(); leo.group.position.set(2.1, BRANCH - 0.02, 0); leo.group.rotation.set(0, Math.PI / 2, 0); leo.fade(1);
-  steak.group.removeFromParent(); scene.add(steak.group); steak.group.scale.setScalar(1.05); steak.group.position.set(4.1, BRANCH - 0.72, 0.32); steak.group.rotation.set(0, 0.25, 0.08); steak.limp = 1;
+  steak.group.removeFromParent(); scene.add(steak.group); steak.group.scale.setScalar(1.05); steak.group.position.set(4.1, BRANCH - 0.72, 0.32); steak.group.rotation.set(0, 0.25, 0.08); steak.limp = 1; steak.peek = 0;
   if (cub) { Object.assign(cub, { climb: 0, walk: 0, lie: 1, wild: 0.2, lookY: 0.5 }); cub.inner.quaternion.identity(); cub.group.visible = true; cub.group.position.set(0.1, BRANCH + 0.95, 0.25); cub.group.position.set(5.6, BRANCH + 0.16, 0); cub.group.rotation.set(0, -Math.PI / 2, 0); }
   guardCam();
 }
@@ -188,12 +189,12 @@ const guardCam = () => (upright() ? look(3, 5, 12.8, 2.9, 4.2, 0, 3) : look(3, 4
 const eatButton = () => act({ icon: '\u{1F969}', da: 'Mums!', en: 'Yum!' }), roarButton = () => act({ icon: '\u{1F43E}', da: 'SAV-SAV!', en: 'ROAR!' }, 'stop');
 function guard(dt) {
   guardCam(); S.idle += dt; const v = visitors.now;
-  if (v) { leo.lookX += (0.5 - leo.lookX) * dt * 4; leo.lookY += (0.55 - leo.lookY) * dt * 4; leo.wild = 0.7; if (v.state === 'try' && v.t > 1) roarButton(); else act(null); }
+  if (v) { leo.lookX += (0.5 - leo.lookX) * dt * 4; leo.lookY += (0.55 - leo.lookY) * dt * 4; leo.wild = 0.7; if (v.state === 'try' && v.t > 1 && !v.said) { if (v.polite) act(v.offer); else roarButton(); } else act(null); }
   else { leo.lookX += (0.05 - leo.lookX) * dt * 4; leo.lookY += (0.25 - leo.lookY) * dt * 4; leo.wild = 0.1; if (S.bites < BITES) eatButton(); else act(null); }
   if (!v && S.idle > 7) bite();
 }
 function bite() {
-  if (S.bites >= BITES || S.t < 0.8 || (S.biteIn && S.t < S.biteIn)) return; S.biteIn = S.t + 0.7; S.idle = 0; S.bites++; steak.setBites(S.bites); sfx.munch(); leo.say(0.5); leo.hop(); leo.full = S.bites / BITES; cub && S.bites % 2 === 0 && (cub.hop(), cub.say(0.5), cub.full = S.bites / BITES);
+  if (S.bites >= BITES || S.t < 0.8 || (S.biteIn && S.t < S.biteIn)) return; S.biteIn = S.t + (S.bites % 2 ? 1.3 : 0.7); S.idle = 0; S.bites++; steak.setBites(S.bites); sfx.munch(); leo.say(0.5); leo.hop(); leo.full = S.bites / BITES; cub && S.bites % 2 === 0 && (cub.hop(), cub.say(0.5), cub.full = S.bites / BITES);
   meter('\u{1F969}', S.bites, BITES); sparkles.burst(_v.copy(steak.group.position).add(_w.set(-0.3, 1, 0.3)), '#ff8f86', 16, 1.6); hint(null);
   if ([2, 4, 6].includes(S.bites)) after(1.1, () => { if (S.phase === 'guard') { visitors.send(S.sent++); S.idle = 0; } });
   if (S.bites === BITES) { after(0.9, () => { sfx.burp(true); leo.say(1); word({ da: 'BØVS!', en: 'BURP!', swatch: '#a8f08a', icon: '\u{1F4A8}' }, _v.set(3.6, BRANCH + 2, 0.5), 2); }); after(3, toNap); }
@@ -203,7 +204,15 @@ function roar() {
   after(0.35, () => { if (visitors.scare()) { sfx.boing(); hearts.burst(_v.set(2.4, BRANCH + 1.5, 0.4), 8, 1.4, 1.4); } });
 }
 function visitorSays(what, v) {
-  if (what === 'try') { teacher.tell(v.id === 'lion' ? 'lion' : 'hyena'); word(v.id === 'lion' ? { da: 'løve', en: 'lion', swatch: '#eab35a', icon: '\u{1F981}' } : { da: 'hyæne', en: 'hyena', swatch: '#c9a576', icon: '\u{1F43E}' }, _v.set(v.x + 0.6, 2.6, 2.6), 1.8); once('roar', () => after(1.2, () => hint({ da: 'Tryk og brøl!', en: 'Tap and roar!' }))); if (v.id !== 'lion') sfx.giggle(); else sfx.sniff(); }
+  const card = (w, size = 2.2) => word(w, _v.set(Math.min(v.x + 0.6, v.wx ?? 4.3), v.id === 'giraffe' ? 3.6 : 2.8, v.z + 1.2), size);
+  if (what === 'try') { sfx[v.sound](); card(v.word); if (v.polite) hint(null); else { teacher.tell(v.fact); once('roar', () => after(1.2, () => hint({ da: 'Tryk og brøl!', en: 'Tap and roar!' }))); } }
+  if (what === 'no') { card(v.no, 2.6); hint(null); if (v.id === 'zebra') sfx.whinny(); else if (v.id === 'penguin') sfx.quack(); else sfx.snort(); }
+  if (what === 'then') {
+    sfx[v.thenSound](); card(v.then, 2.6); after(1.4, () => teacher.soon(v.fact));
+    if (v.id === 'elephant') for (const s of [0, 0.35, 0.7, 1.05]) after(s, () => { sparkles.burst(_v.set(3 + Math.random() * 2, BRANCH + 1.5, 0.8), '#5fc8e8', 60, 2.6); leo.hop(); cub?.hop(); });
+    else for (const s of [0.5, 1.1]) after(s, () => { sfx.munch(); sparkles.burst(_v.set(4.8, 5.9, 2), '#7fb848', 14, 1.4); });
+  }
+  if (what === 'bolt') sfx.boing(); if (what === 'rustle') sfx.rustle(); if (what === 'pop') { sfx.pop(); sparkles.burst(_v.set(v.x, v.g.position.y + 2.9, v.z), '#ffd23f', 24, 2.2); }
   if (what === 'boing') sfx.boing(); if (what === 'scratch') sfx.scratch(); if (what === 'thud') { sfx.thud(); sparkles.burst(_v.set(v.x, 0.5, 2), '#e8c88a', 20, 2); }
   if (what === 'fail') { sfx.aww(); word({ da: 'øv!', en: 'oh, bother!', swatch: '#9ad8ff', icon: '\u{1F61E}' }, _v.set(v.x + 0.6, 2.6, 2.6), 1.7); } if (what === 'gone') { S.idle = 0; hint(null); }
 }
@@ -235,7 +244,7 @@ function ask() {
 
 // ---------- fingers and keys ----------
 const keys = new Set(); let last = null;
-function press(x) { S.tap = S.phase === 'sneak' ? 0.35 : 0; if (S.phase === 'climb') { if (S.t > 0.4 && S.want < BRANCH) pull(x); } else if (S.phase === 'guard') { const v = visitors.now; if (v) { if (v.state === 'try') roar(); } else bite(); } else if (S.phase === 'nap' && S.t < 5) leo.hop(); }
+function press(x) { S.tap = S.phase === 'sneak' ? 0.35 : 0; if (S.phase === 'climb') { if (S.t > 0.4 && S.want < BRANCH) pull(x); } else if (S.phase === 'guard') { const v = visitors.now; if (!v) bite(); else if (v.state === 'try') { if (!v.polite) roar(); else if (v.t > 1 && visitors.offer()) { leo.say(0.7); leo.hop(); } } } else if (S.phase === 'nap' && S.t < 5) leo.hop(); }
 function down(e) { if (S.mode === 'menu') return; S.hold = true; S.x = e.clientX / innerWidth * 2 - 1; last = [e.clientX, e.clientY]; if (S.phase === 'lookout') spot(S.x, 1 - e.clientY / innerHeight * 2); press(S.x); }
 // pointing straight at a friend works as well
 function spot(x, y) {
@@ -276,6 +285,7 @@ const STEP = { sneak, pounce: leap, carry, climb: climbUp, lookout: lookAround, 
 function frame(dt) {
   t += dt; S.t += dt; const due = []; for (let i = later.length - 1; i >= 0; i--) if ((later[i].in -= dt) <= 0) due.unshift(...later.splice(i, 1)); for (const d of due) d.fn();
   if (STEP[S.phase]) STEP[S.phase](dt); else { guardCam(); cam.wp.x += Math.sin(t * 0.3) * 0.6; leo.lookY = 0.5 + 0.3 * Math.sin(t * 0.5); }
+  $('watch').classList.toggle('on', S.phase === 'sneak' && (prey.state === 'look' || prey.state === 'warn'));
   aim(dt); leo.update(dt, t); cub?.update(dt, t); steak.update(dt, t); if (S.held) hang(); friends.update(dt, t); visitors.update(dt, t, visitorSays); land.update(dt, t, camera.position, S.phase === 'lookout' ? V(12, 0, 0) : leo.group.position);
   if (S.mode !== 'menu') teacher.update(dt, $('quiz').hidden && S.phase !== 'pounce'); if (factFor > 0) { if ((factFor -= dt) <= 0) $('fact').hidden = true; else drawFact(); }
   sparkles.update(dt); confetti.update(dt, t); words.update(dt); hearts.update(dt, t, renderer.getDrawingBufferSize(_px).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))); renderer.render(scene, camera);

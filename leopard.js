@@ -99,7 +99,7 @@ export class Leopard {
       const r = 0.075 - i * 0.003;
       add(g, [{ geo: SMALL, matrix: M(0, 0, -link / 2, 0, 0, 0, r, r, link), color: i === 7 ? white : i > 4 && i % 2 ? col(k.spot) : top }], i > 4 ? plain : small);
     }
-    this.gait = 0; this.walk = 0; this.crouch = 0; this.lie = 0; this.climb = 0; this.full = 0; this.sleepy = 0; this.party = 0; this.wild = 0;
+    this.gait = 0; this.walk = 0; this.crouch = 0; this.lie = 0; this.climb = 0; this.full = 0; this.sleepy = 0; this.party = 0; this.wild = 0; this.wag = 0; this.tailPh = 0;
     this.lookY = 0; this.lookX = 0; this.openFor = 0; this.open = 0; this.blinkT = 2; this.hopT = 9; this.ph = cub ? 2 : 0;
   }
   say(sec) { this.openFor = sec; }
@@ -124,11 +124,12 @@ export class Leopard {
       g.hip.rotation.z = side * (l * 0.2 + u * 0.4);
       g.knee.rotation.x = (Math.max(0, cs) * 0.7 * w + (g.front ? 1.35 : -1.35) * c * 0.9) * (1 - l) * (1 - u) + u * (g.front ? 0.3 : 0.5) + l * 0.15;
     });
-    const wag = this.wild + w * 0.3;
+    // the swing keeps its own time, so a change of mood changes the pace and never the place
+    this.wag += (Math.min(1, this.wild + w * 0.2) - this.wag) * Math.min(1, dt * 2.5); this.tailPh += dt * (1.3 + this.wag * 1.7); const wag = this.wag;
     this.tail.forEach((g, i) => {
       const k = i / 7;
       g.rotation.x = lerp(i < 3 ? 0.18 : -0.2, i < 3 ? -0.42 : 0.06, l) * (1 - u) + 0.05 * Math.sin(t * 1.7 - i * 0.6) - (i > 3 ? 0.12 : 0) * w;
-      g.rotation.y = Math.sin(t * (1.4 + wag * 3) - i * 0.55 + this.ph) * (0.06 + 0.1 * k + wag * 0.2);
+      g.rotation.y = Math.sin(this.tailPh - i * 0.45 + this.ph) * (0.05 + 0.07 * k + wag * 0.08);
     });
     this.head.rotation.set(this.lookX + c * 0.1 + l * 0.08 + this.sleepy * 0.35 - u * 0.5 + 0.02 * Math.sin(t * 1.1), this.lookY, 0.06 * Math.sin(t * 0.9 + this.ph) + this.sleepy * 0.18);
     this.head.position.y = 0.36 - c * 0.18 - this.sleepy * 0.14;
@@ -172,7 +173,11 @@ export class Steak {
       g.add(new THREE.Mesh(mergeColored([{ geo: SMALL, matrix: M(0, 0.16, 0, 0, 0, 0, 0.075, 0.19, 0.035), color: col('#d9a06a') }, { geo: SMALL, matrix: M(0, 0.15, 0.022, 0, 0, 0, 0.045, 0.14, 0.022), color: col('#ffc4b8') }]), this.mat));
       this.inner.add(g); this.ears.push([g, s]);
     }
-    this.trot = 0; this.alert = 0; this.limp = 0; this.ph = 0; this.setBites(0);
+    // from behind: a curly tail with a bow. From the front, and only while it is looking: two enormous eyes and a !
+    this.bow = new THREE.Mesh(mergeColored([{ geo: new THREE.TorusGeometry(0.13, 0.04, 8, 20), matrix: M(0, 0.95, -0.27, 0, 1.2, 0), color: col('#d9a06a') }, ...[-1, 1].map((s) => ({ geo: SMALL, matrix: M(s * 0.17, 1.12, -0.2, 0, 0, s * 0.4, 0.17, 0.11, 0.05), color: col('#5fc8e8') })), { geo: SMALL, matrix: M(0, 1.12, -0.22, 0, 0, 0, 0.06), color: col('#ffffff') }]), this.mat); this.inner.add(this.bow);
+    this.eyes = new THREE.Mesh(mergeColored([-1, 1].flatMap((s) => [{ geo: BALL, matrix: M(s * 0.25, 0.1, 0, 0, 0, 0, 0.25, 0.29, 0.16), color: col('#ffffff') }, { geo: SMALL, matrix: M(s * 0.23, 0.08, 0.12, 0, 0, 0, 0.12, 0.15, 0.07), color: col('#2a1f30') }, { geo: SMALL, matrix: M(s * 0.23 + 0.05, 0.15, 0.18, 0, 0, 0, 0.04), color: col('#ffffff') }])), this.mat); this.eyes.position.set(0, 1.3, 0.2);
+    this.bang = new THREE.Mesh(mergeColored([{ geo: new THREE.CylinderGeometry(0.19, 0.12, 0.67, 14), matrix: M(0, 0.42, -0.14), color: col('#ffffff') }, { geo: SMALL, matrix: M(0, 0, -0.14, 0, 0, 0, 0.15), color: col('#ffffff') }, { geo: new THREE.CylinderGeometry(0.13, 0.06, 0.55, 14), matrix: M(0, 0.42, 0), color: col('#ff3b30') }, { geo: SMALL, matrix: M(0, 0, 0, 0, 0, 0, 0.09), color: col('#ff3b30') }]), this.mat); this.bang.position.set(0, 2.2, 0); this.inner.add(this.eyes, this.bang);
+    this.trot = 0; this.alert = 0; this.limp = 0; this.peek = 0; this.peekNow = 0; this.ph = 0; this.setBites(0);
   }
   setBites(n) {
     this.bites = n; this.meat.geometry.dispose();
@@ -185,10 +190,11 @@ export class Steak {
     ];
     for (const z of [-0.12, 0.12]) parts.push({ geo: BALL, matrix: M(0, 0.2, z, 0, 0, 0, 0.3, 0.07, 0.045), color: bone }, { geo: BALL, matrix: M(0, -0.02, z, 0, 0, 0, 0.065, 0.27, 0.045), color: bone });
     this.meat.geometry = mergeColored(parts);
-    for (const [g] of this.ears) g.visible = n < 1;
+    for (const [g] of this.ears) g.visible = n < 1; this.bow.visible = n < 1;
   }
   update(dt, t) {
     this.ph += dt * 13 * this.trot;
+    this.peekNow += (this.peek - this.peekNow) * Math.min(1, dt * 14); const e = this.peekNow * 1.5; this.eyes.visible = this.bang.visible = e > 0.04; this.eyes.scale.setScalar(Math.max(0.01, e * (1 + 0.06 * Math.sin(t * 16)))); this.bang.scale.setScalar(Math.max(0.01, e * (1 + 0.14 * Math.sin(t * 9))));
     this.legs.forEach((g, i) => { g.rotation.x = Math.sin(this.ph + (i % 3 ? Math.PI : 0)) * 0.7 * this.trot + this.limp * (0.25 * Math.sin(t * 2.4 + i)); g.rotation.z = this.limp * 0.1 * Math.sin(t * 1.9 + i * 2); });
     this.inner.position.y = Math.abs(Math.sin(this.ph)) * 0.12 * this.trot;
     this.inner.rotation.z = Math.sin(this.ph) * 0.07 * this.trot;

@@ -18,6 +18,8 @@ export const FACTS = [
   { id: 'cheetah', icon: '💧', da: 'Geparden har prikker og en sort stribe under hvert øje. Leoparden har rosetter.', en: 'A cheetah has dots and a black line under each eye. A leopard has rosettes.' },
   { id: 'black', icon: '🌚', da: 'En sort leopard har også pletter. De er bare meget svære at se.', en: 'A black leopard has spots too. They are just very hard to see.' },
   { id: 'tip', icon: '🏳️', da: 'Halespidsen er hvid. Så kan ungen følge efter sin mor i det høje græs.', en: 'The tip of the tail is white, so the cub can follow its mum in the tall grass.' },
+  { id: 'plant', icon: '🦒', da: 'Giraffen er planteæder. Den spiser blade og vil slet ikke have kød.', en: 'The giraffe is a herbivore. It eats leaves and does not want any meat.' },
+  { id: 'trunk', icon: '🐘', da: 'Elefanten spiser kun planter. Snablen kan suge vand op og sprøjte det ud igen!', en: 'Elephants only eat plants. The trunk can suck up water and spray it out again!' },
 ];
 const SHELF = ['print', 'menu', 'alone', 'whisk', 'cheetah', 'rose'];
 
@@ -40,6 +42,9 @@ export const QUIZ = [
   { da: 'Hvem har en sort stribe under hvert øje?', en: 'Who has a black line under each eye?', yes: { icon: '🐾', da: 'geparden', en: 'the cheetah' }, no: { icon: '🐧', da: 'pingvinen med kufferten', en: 'the penguin with the suitcase' }, oops: { da: 'Pingvinen? Den er bare faret vild!', en: 'The penguin? It is just very lost!' } },
   { da: 'Hvem bor en voksen leopard mest sammen med?', en: 'Who does a grown-up leopard mostly live with?', yes: { icon: '🐆', da: 'ingen, den bor alene', en: 'nobody, it lives alone' }, no: { icon: '🎪', da: 'et helt cirkus', en: 'a whole circus' }, oops: { da: 'Et cirkus? Så får den da aldrig sovet!', en: 'A circus? It would never get any sleep!' } },
   { da: 'Hvor stærk er en leopard?', en: 'How strong is a leopard?', yes: { icon: '💪', da: 'den kan bære tung mad op i et træ', en: 'it can carry heavy food up a tree' }, no: { icon: '🚌', da: 'den kan løfte en bus', en: 'it can lift a bus' }, oops: { da: 'En bus? Så kommer alle for sent i børnehave!', en: 'A bus? Then everybody is late for nursery!' } },
+  { da: 'Hvad vil giraffen helst have til middag?', en: 'What does a giraffe like for dinner?', yes: { icon: '🌿', da: 'blade', en: 'leaves' }, no: { icon: '🍔', da: 'en burger', en: 'a burger' }, oops: { da: 'En burger? Så kun salaten, tak!', en: 'A burger? Just the lettuce, please!' } },
+  { da: 'Hvem bor IKKE på savannen?', en: 'Who does NOT live on the savanna?', yes: { icon: '🐻‍❄️', da: 'isbjørnen', en: 'the polar bear' }, no: { icon: '🐘', da: 'elefanten', en: 'the elephant' }, oops: { da: 'Elefanten? Jo da! Den er lidt svær at overse!', en: 'The elephant? Oh yes it does! It is a bit hard to miss!' } },
+  { da: 'Hvad kan elefanten bruge sin snabel til?', en: 'What can an elephant do with its trunk?', yes: { icon: '🚿', da: 'sprøjte med vand', en: 'spray water' }, no: { icon: '📞', da: 'ringe til mormor', en: 'phone granny' }, oops: { da: 'Hallo, mormor? Det er elefanten!', en: 'Hello, granny? It is the elephant!' } },
 ];
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -71,6 +76,7 @@ export const voice = {
 export class Teacher {
   constructor(show) { this.show = show; this.seen = new Set(); this.queue = []; this.rest = 0; this.quiet = 0; this.book = new Set(read('ld-book', [])); }
   tell(id) { if (!this.seen.has(id) && !this.queue.includes(id)) { if (this.queue.length > 2) this.queue.shift(); this.queue.push(id); } }
+  soon(id) { if (!this.seen.has(id)) { this.queue = [id, ...this.queue.filter((q) => q !== id)]; this.rest = 0; } } // next in line
   now(id) { this.queue = [id]; this.rest = 0; } // when the picture and the words belong together
   update(dt, calm) {
     this.rest -= dt; this.quiet += dt;
