@@ -7,6 +7,7 @@ import { LeoSfx } from './sounds.js';
 import { FACTS, QUIZ, Teacher, voice, store } from './facts.js';
 import { Sparkles, Confetti, Words, Hearts } from './effects.js';
 import { clamp, easeInOut } from './util.js';
+import { AnimalLookout } from './lookout.js';
 
 const $ = (id) => document.getElementById(id), BITES = 7, FIND = 5;
 const canvas = $('game'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -51,6 +52,34 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 // ---------- words on the screen ----------
 const both = (l) => (voice.lang === 'da' ? `<b>${l.da}</b>` : voice.lang === 'en' ? `<b>${l.en}</b>` : `<b>${l.da}</b><small>${l.en}</small>`);
 function hint(l) { $('hint').hidden = !l; if (l) $('hint').innerHTML = both(l); }
+const wildlife = new AnimalLookout({
+  both, sfx,
+  deal(visit) {
+    land.set(visit.sky, 0.8);
+    friends.watch(visit);
+    wildlife.friends = friends.list;
+    Object.assign(S, { yaw: -0.12, pitch: -0.21, on: null });
+    cam.wz = 1;
+    lookCam();
+  },
+  pan(friend) { S.on = friend; hint(null); },
+  see(friend) {
+    S.on = friend;
+    hint(null);
+    sfx.chime(wildlife.friends.filter((f) => f.found).length);
+    hearts.burst(friend.top, 6, 1.6, 2);
+  },
+  play(friend, info) {
+    friend.motion = info.motion;
+    friend.motionTime = 0;
+    sfx[friend.sound]();
+    const water = info.effect === '💦' || info.effect === '🫧';
+    const at = _v.copy(friend.top);
+    sparkles.burst(at, water ? '#7ddfff' : friend.word.swatch, water ? 42 : 22, water ? 3.2 : 1.4);
+    const action = { ...info.action, icon: info.effect, swatch: friend.word.swatch };
+    words.show(action, at, upright() ? 2.45 : 2);
+  },
+});
 function act(l, cls = '') { const b = $('act'), key = l ? l.icon + l.da + cls + voice.lang : ''; b.hidden = !l; if (!l || b.dataset.key === key) return; b.dataset.key = key; b.className = cls; b.innerHTML = `<span>${l.icon}</span>${both(l)}`; }
 const FACT_SEC = 8; let factFor = 0, fact = null, factPart = '';
 // While there is something to do a fact is a slim strip, one language at a time; at nap time there is room for both.
@@ -134,7 +163,9 @@ function carry(dt) {
 const UP = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, 1), V(0, 1, 0)));
 function toClimb() {
   S.phase = 'climb'; S.t = 0; S.idle = 0; S.h = 0.2; S.want = 0.2; S.paw = 0; act(null); $('paws').hidden = false; paws(); leo.walk = 0; leo.lookX = -0.1; meter('', 0, 0); land.set('day', 0.12);
-  hint({ da: 'Tryk på poterne og klatr op!', en: 'Tap the paws and climb!' }); teacher.tell('strong');
+  hint({ da: 'Tryk på poterne og klatr op!', en: 'Tap the paws and climb!' });
+  if (S.mode === 'watch') look(1.4, 1.9, upright() ? 9 : 8, 0.2, 1.1, 0, 3);
+  else teacher.tell('strong');
 }
 const paws = () => $('paws').querySelectorAll('i').forEach((e, i) => e.classList.toggle('on', i === S.paw));
 function pull(x, auto = false) {
@@ -153,13 +184,49 @@ function climbUp(dt) {
 const ears = new THREE.Group(); camera.add(ears); scene.add(camera);
 function dressEars() { ears.clear(); const l = new Leopard(kind); l.update(0.01, 0); l.head.position.set(0, 0, 0); l.head.rotation.set(0.1, Math.PI, 0); l.head.scale.setScalar(0.62); l.eyes.visible = false; ears.add(l.head); }
 function toLookout() {
-  S.phase = 'lookout'; S.t = 0; S.found = 0; S.yaw = -0.12; S.pitch = -0.2; S.seek = 0; S.on = null; S.onT = S.since = 0; S.hush = 0; land.set('day', 0.8); friends.deal(); leo.group.visible = false; if (cub) cub.group.visible = false; dressEars();
-  meter('\u{1F440}', 0, FIND); act(null); hint({ da: 'Træk for at kigge rundt', en: 'Drag to look around' }); teacher.tell('view'); lookCam();
+  S.phase = 'lookout'; S.t = 0; S.found = 0; S.yaw = -0.12; S.pitch = -0.2; S.seek = 0; S.on = null; S.onT = S.since = 0; S.hush = 0; leo.group.visible = false; if (cub) cub.group.visible = false; dressEars();
+  act(null);
+  if (S.mode === 'watch') {
+    wildlife.open();
+    hint({ da: 'Træk og kig. Tryk, når du ser noget!', en: 'Drag to look. Tap when you spot something!' });
+    after(5, () => hint(null));
+  } else {
+    land.set('day', 0.8); friends.deal();
+    meter('\u{1F440}', 0, FIND); hint({ da: 'Træk for at kigge rundt', en: 'Drag to look around' }); teacher.tell('view');
+    lookCam();
+  }
 }
 const lookCam = () => { const c = Math.cos(S.pitch); look(PERCH.x, PERCH.y, PERCH.z, PERCH.x + Math.cos(S.yaw) * c * 5, PERCH.y + Math.sin(S.pitch) * 5, PERCH.z + Math.sin(S.yaw) * c * 5, 14); };
 const angleTo = (f) => Math.atan2(f.z - PERCH.z, f.x - PERCH.x);
-function drag(dx, dy) { if (S.phase !== 'lookout') return; S.yaw = clamp(S.yaw - dx * 0.0042, -1.75, 1.65); S.pitch = clamp(S.pitch + dy * 0.003, -0.5, 0.15); if (Math.abs(dx) > 1) { S.moved = true; S.seek = 0; } }
+function drag(dx, dy) {
+  if (S.phase !== 'lookout' || (S.mode === 'watch' && wildlife.covered)) return;
+  if (S.mode === 'watch') { S.on = null; hint(null); }
+  S.yaw = clamp(S.yaw - dx * 0.0042, -1.75, 1.65); S.pitch = clamp(S.pitch + dy * 0.003, -0.5, 0.15); if (Math.abs(dx) > 1) { S.moved = true; S.seek = 0; }
+}
+function watchAnimals(dt) {
+  if (keys.has('ArrowLeft')) drag(9, 0);
+  if (keys.has('ArrowRight')) drag(-9, 0);
+  const reading = !$('encounter').hidden;
+  if (S.on) {
+    const f = S.on, ease = Math.min(1, dt * 6);
+    // keep the animal clear of the card: above it on an upright phone, left of it on a sideways one
+    const half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const lift = reading && upright() ? Math.atan(0.35 * half) : 0;
+    const aside = reading && !upright() && innerHeight <= 520 ? Math.atan(0.22 * half * camera.aspect) : 0;
+    S.yaw += wrap(angleTo(f) + aside - S.yaw) * ease;
+    S.pitch += (Math.atan2(f.y + f.h * 0.65 - PERCH.y, Math.hypot(f.x - PERCH.x, f.z - PERCH.z)) - lift - S.pitch) * ease;
+  }
+  cam.wz = reading ? 0.78 : 1;
+  poseEars();
+  lookCam();
+}
+function poseEars() {
+  const h = upright() ? -0.95 : -0.78;
+  ears.position.set(0.05 * Math.sin(S.t * 1.2), h * cam.zoom + 0.012 * Math.sin(S.t * 2), -1.45);
+  ears.scale.setScalar(cam.zoom);
+}
 function lookAround(dt) {
+  if (S.mode === 'watch') { watchAnimals(dt); return; }
   S.seek += dt; S.hush -= dt; S.since = S.hush > 0 ? 0 : (S.since || 0) + dt; const easy = clamp((S.since - 6) / 14, 0, 1); // wild swiping finds friends too, the longer it takes
   if (keys.has('ArrowLeft')) drag(9, 0); if (keys.has('ArrowRight')) drag(-9, 0);
   const left = friends.list.filter((f) => !f.found); let near = null, d = 9; for (const f of left) { const a = Math.abs(wrap(angleTo(f) - S.yaw)); if (a < d) { d = a; near = f; } }
@@ -167,7 +234,7 @@ function lookAround(dt) {
   if (S.found < FIND && S.hush <= 0 && near && d < 0.13 + 0.4 * easy && S.t > 1.2) { if ((S.onT += dt) > 0.35 - 0.3 * easy) find(near); } else S.onT = 0;
   const arrow = $('lookarrow'), lost = S.seek > 4 && near && S.hush <= 0 && S.found < FIND; arrow.hidden = !lost; if (lost) { const right = wrap(angleTo(near) - S.yaw) > 0; arrow.className = right ? 'r' : 'l'; arrow.textContent = right ? '\u{1F449}' : '\u{1F448}'; }
   if (S.since > 11 && near) S.yaw += clamp(wrap(angleTo(near) - S.yaw) * 3, -0.6, 0.6) * dt; // still nothing? her head turns by itself
-  const h = upright() ? -0.95 : -0.78; ears.position.set(0.05 * Math.sin(S.t * 1.2), h * cam.zoom + 0.012 * Math.sin(S.t * 2), -1.45); ears.scale.setScalar(cam.zoom); lookCam();
+  poseEars(); lookCam();
 }
 function find(f) {
   f.found = true; f.hopT = 0; S.found++; S.on = f; S.onT = 0; S.hush = 2.4; S.seek = 0; hint(null); meter('\u{1F440}', S.found, FIND); sfx[f.sound](); sfx.chime(S.found); word(f.word, _v.copy(f.top), upright() ? 3.4 : 3); sparkles.burst(f.top, f.word.swatch, 40, 3); hearts.burst(f.top, 6, 1.6, 2);
@@ -181,7 +248,7 @@ function toGuard() {
 function perch() {
   S.held = false;
   Object.assign(leo, { climb: 0, walk: 0, crouch: 0, lie: 1, wild: 0.1, lookX: 0.05, lookY: 0.35 }); leo.inner.quaternion.identity(); leo.group.position.set(2.1, BRANCH - 0.02, 0); leo.group.rotation.set(0, Math.PI / 2, 0); leo.fade(1);
-  steak.group.removeFromParent(); scene.add(steak.group); steak.group.scale.setScalar(1.05); steak.group.position.set(4.1, BRANCH - 0.72, 0.32); steak.group.rotation.set(0, 0.25, 0.08); steak.limp = 1; steak.peek = 0;
+  steak.group.removeFromParent(); scene.add(steak.group); steak.group.visible = true; steak.group.scale.setScalar(1.05); steak.group.position.set(4.1, BRANCH - 0.72, 0.32); steak.group.rotation.set(0, 0.25, 0.08); steak.limp = 1; steak.peek = 0;
   if (cub) { Object.assign(cub, { climb: 0, walk: 0, lie: 1, wild: 0.2, lookY: 0.5 }); cub.inner.quaternion.identity(); cub.group.visible = true; cub.group.position.set(0.1, BRANCH + 0.95, 0.25); cub.group.position.set(5.6, BRANCH + 0.16, 0); cub.group.rotation.set(0, -Math.PI / 2, 0); }
   guardCam();
 }
@@ -243,9 +310,9 @@ function ask() {
 }
 
 // ---------- fingers and keys ----------
-const keys = new Set(); let last = null;
+const keys = new Set(); let last = null, origin = null;
 function press(x) { S.tap = S.phase === 'sneak' ? 0.35 : 0; if (S.phase === 'climb') { if (S.t > 0.4 && S.want < BRANCH) pull(x); } else if (S.phase === 'guard') { const v = visitors.now; if (!v) bite(); else if (v.state === 'try') { if (!v.polite) roar(); else if (v.t > 1 && visitors.offer()) { leo.say(0.7); leo.hop(); } } } else if (S.phase === 'nap' && S.t < 5) leo.hop(); }
-function down(e) { if (S.mode === 'menu') return; S.hold = true; S.x = e.clientX / innerWidth * 2 - 1; last = [e.clientX, e.clientY]; if (S.phase === 'lookout') spot(S.x, 1 - e.clientY / innerHeight * 2); press(S.x); }
+function down(e) { if (S.mode === 'menu' || (S.mode === 'watch' && wildlife.covered)) return; S.hold = true; S.x = e.clientX / innerWidth * 2 - 1; origin = last = [e.clientX, e.clientY]; if (S.phase === 'lookout' && S.mode !== 'watch') spot(S.x, 1 - e.clientY / innerHeight * 2); press(S.x); }
 // pointing straight at a friend works as well
 function spot(x, y) {
   if (S.hush > 0 || S.found >= FIND) return; const r = innerWidth / innerHeight; let near = null, d = 0.3;
@@ -254,15 +321,40 @@ function spot(x, y) {
 }
 canvas.addEventListener('pointerdown', (e) => { down(e); canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => { if (!last) return; S.x = e.clientX / innerWidth * 2 - 1; drag(e.clientX - last[0], e.clientY - last[1]); last = [e.clientX, e.clientY]; });
-const up = () => { S.hold = false; last = null; };
+canvas.addEventListener('pointerup', (e) => {
+  if (S.mode !== 'watch' || S.phase !== 'lookout' || !origin || Math.hypot(origin[0] - e.clientX, origin[1] - e.clientY) > 9) return;
+  let near, distance = 46;
+  for (const f of friends.list) {
+    _v.set(f.x, f.y + f.h * 0.49, f.z).project(camera);
+    const d = Math.hypot((_v.x + 1) * innerWidth / 2 - e.clientX, (1 - _v.y) * innerHeight / 2 - e.clientY);
+    if (_v.z > -1 && _v.z < 1 && d < distance) { near = f; distance = d; }
+  }
+  if (near) wildlife.discover(near, $('visit-help'));
+});
+const up = () => { S.hold = false; last = origin = null; };
 $('act').addEventListener('pointerdown', (e) => { e.preventDefault(); if (S.mode === 'menu') return; S.hold = true; S.x = 0; press(0); });
 for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, up);
-addEventListener('keydown', (e) => { if (S.mode === 'menu' || !$('quiz').hidden) return; keys.add(e.key); if (e.key === 'Escape') toMenu(); if ([' ', 'ArrowUp'].includes(e.key)) { S.hold = true; S.x = 0; } if (!e.repeat && [' ', 'ArrowLeft', 'ArrowRight'].includes(e.key)) press(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : S.paw ? 1 : -1); if (e.key === ' ') e.preventDefault(); });
+addEventListener('keydown', (e) => { if (S.mode === 'menu' || !$('quiz').hidden) return; if (e.key === 'Escape') { if (wildlife.covered) wildlife.dismiss(); else toMenu(); return; } if (S.mode === 'watch' && (wildlife.covered || (e.key === ' ' && e.target instanceof HTMLButtonElement))) return; keys.add(e.key); if ([' ', 'ArrowUp'].includes(e.key)) { S.hold = true; S.x = 0; } if (!e.repeat && [' ', 'ArrowLeft', 'ArrowRight'].includes(e.key)) press(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : S.paw ? 1 : -1); if (e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', (e) => { keys.delete(e.key); if ([' ', 'ArrowUp'].includes(e.key)) S.hold = false; });
 
 // ---------- menu ----------
-function start() { sfx.start(); S.mode = 'play'; later.length = 0; blinking = false; blink.classList.remove('on'); voice.stop(); $('menu').hidden = true; $('hud').hidden = false; $('fact').hidden = true; $('quiz').hidden = true; toSneak(); cam.p.copy(cam.wp).add(_v.set(3, 4, 6)); cam.l.copy(cam.wl); }
+function start(mode = 'play') {
+  sfx.start(); S.mode = mode; later.length = 0; blinking = false; blink.classList.remove('on'); voice.stop(); $('menu').hidden = true; $('hud').hidden = false; $('fact').hidden = true; $('quiz').hidden = true;
+  if (mode === 'watch') {
+    up(); keys.clear(); friends.clear(); S.marks.clear(); S.held = false; S.swing = 0; steak.group.visible = false;
+    for (const cat of [leo, cub]) {
+      if (!cat) continue;
+      Object.assign(cat, { climb: 0, lie: 0, walk: 0, crouch: 0, full: 0, sleepy: 0, party: 0 });
+      cat.group.visible = true; cat.group.position.set(0, 0, trunkR(0.6) + 0.2);
+      cat.group.rotation.set(0, 0, 0); cat.inner.quaternion.identity(); cat.fade(1);
+    }
+    toClimb();
+  } else toSneak();
+  cam.p.copy(cam.wp).add(_v.set(3, 4, 6)); cam.l.copy(cam.wl);
+}
 function toMenu() {
+  if (S.mode === 'watch') friends.clear();
+  wildlife.stop();
   S.mode = 'menu'; S.phase = 'menu'; up(); keys.clear(); later.length = 0; blinking = false; blink.classList.remove('on'); voice.stop(); confetti.stop(); visitors.clear(); ears.clear(); teacher.queue.length = 0; factFor = 0; S.answered = true; cam.wz = 1; land.set('day', 0.8); sfx.setDay('sunny');
   leo.group.visible = true; Object.assign(leo, { sleepy: 0, party: 0, full: 0.2 }); if (cub) Object.assign(cub, { sleepy: 0, party: 0 }); steak.setBites(0); perch(); $('menu').hidden = false; $('hud').hidden = true; for (const i of ['quiz', 'fact', 'paws', 'lookarrow']) $(i).hidden = true; drawBook();
 }
@@ -276,7 +368,7 @@ function drawBook() {
   $('page').innerHTML = both(teacher.book.size ? { da: 'Tryk på et billede.', en: 'Tap a picture.' } : { da: 'Tag på tur, så kommer der noget i bogen.', en: 'Go for a walk and the book fills up.' });
   $('pages').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { const f = FACTS[b.dataset.i]; voice.stop(); voice.say(f, true); $('page').innerHTML = both(f); $('pages').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
 }
-$('play').addEventListener('click', start); $('home').addEventListener('click', toMenu); $('bookbtn').addEventListener('click', () => { drawBook(); $('book').hidden = false; }); $('bookx').addEventListener('click', () => { voice.stop(); $('book').hidden = true; });
+$('play').addEventListener('click', () => start()); $('watch-play').addEventListener('click', () => start('watch')); $('home').addEventListener('click', toMenu); $('bookbtn').addEventListener('click', () => { drawBook(); $('book').hidden = false; }); $('bookx').addEventListener('click', () => { voice.stop(); $('book').hidden = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { up(); sfx.suspend(); voice.stop(); } else if (S.mode !== 'menu') sfx.resume(); });
 
 // ---------- loop ----------
@@ -287,8 +379,9 @@ function frame(dt) {
   if (STEP[S.phase]) STEP[S.phase](dt); else { guardCam(); cam.wp.x += Math.sin(t * 0.3) * 0.6; leo.lookY = 0.5 + 0.3 * Math.sin(t * 0.5); }
   $('watch').classList.toggle('on', S.phase === 'sneak' && (prey.state === 'look' || prey.state === 'warn'));
   aim(dt); leo.update(dt, t); cub?.update(dt, t); steak.update(dt, t); if (S.held) hang(); friends.update(dt, t); visitors.update(dt, t, visitorSays); land.update(dt, t, camera.position, S.phase === 'lookout' ? V(12, 0, 0) : leo.group.position);
-  if (S.mode !== 'menu') teacher.update(dt, $('quiz').hidden && S.phase !== 'pounce'); if (factFor > 0) { if ((factFor -= dt) <= 0) $('fact').hidden = true; else drawFact(); }
+  if (S.mode === 'play') teacher.update(dt, $('quiz').hidden && S.phase !== 'pounce'); if (factFor > 0) { if ((factFor -= dt) <= 0) $('fact').hidden = true; else drawFact(); }
   sparkles.update(dt); confetti.update(dt, t); words.update(dt); hearts.update(dt, t, renderer.getDrawingBufferSize(_px).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))); renderer.render(scene, camera);
+  if (wildlife.active) wildlife.placeMarkers(camera);
 }
 setKind(kind); pick(); resize(); toMenu(); aim(1); setLang(voice.lang);
 renderer.setAnimationLoop(() => { const raw = clock.getDelta(); watchPace(raw); frame(Math.min(raw, 0.05)); });

@@ -33,6 +33,8 @@ const FRIENDS = {
   whale: { h: 3.6, word: W('hval i vandhul!', 'whale in a waterhole!', '#5f8fd0', '\u{1F40B}'), sound: 'whale' },
   octopus: { h: 2.4, size: 1.05, word: W('blæksprutte!', 'octopus!', '#b48cff', '\u{1F419}'), sound: 'splash' },
   duck: { h: 2.9, word: W('kæmpe badeand!', 'giant rubber duck!', '#ffd84a', '\u{1F986}'), sound: 'squeak' },
+  lion: { h: 2.7, size: 1.4, word: W('løve', 'lion', '#d99959', '🦁'), sound: 'growl' },
+  hyena: { h: 2.1, size: 1.25, word: W('hyæne', 'hyena', '#c9a576', '🐾'), sound: 'giggle' },
   'penguin-case': { h: 2.4, word: W('faret vild!', 'very lost!', '#6aa8ff', '\u{1F427}'), sound: 'quack' },
   'penguin-sledge': { h: 2.4, word: W('leder efter sne!', 'looking for snow!', '#6aa8ff', '\u{1F427}'), sound: 'quack' },
   'penguin-beach': { h: 3.1, word: W('holder ferie!', 'on holiday!', '#6aa8ff', '\u{1F427}'), sound: 'quack' },
@@ -40,7 +42,12 @@ const FRIENDS = {
 };
 const LAND = ['giraffe', 'elephant', 'zebra', 'rhino', 'ostrich', 'meerkats', 'tortoise'], ODD = ['polarbear', 'cow', 'dino', 'snowman'], WET = ['hippo', 'flamingo', 'crocodile'], ODDWET = ['whale', 'octopus', 'duck'];
 const PENGUINS = Object.keys(FRIENDS).filter((id) => id.startsWith('penguin'));
-const build = (id) => { const [who, kit] = id.split('-'); return MAKE[who](kit); };
+const build = (id) => {
+  if (id === 'lion') return beast({ fur: '#d89d60', mane: true, snout: '#f0d7a4' });
+  if (id === 'hyena') return hyena();
+  const [who, kit] = id.split('-');
+  return MAKE[who](kit);
+};
 // where to look: degrees round from straight along the branch, and how far
 const SPOTS = [[80, 12], [-5, 15], [50, 16], [14, 19], [-46, 19], [33, 22], [-24, 23]].map(([a, r]) => ({ r, x: PERCH.x + Math.cos(a * Math.PI / 180) * r, z: PERCH.z + Math.sin(a * Math.PI / 180) * r }));
 const POOL = [-3.4, 2.6].map((d) => ({ x: WATER.x + d, z: WATER.z + 0.8 }));
@@ -48,6 +55,16 @@ export const PLACES = [...SPOTS, ...POOL].map((p) => [p.x, p.z]);
 
 export class Friends {
   constructor(scene) { this.scene = scene; this.made = {}; this.list = []; }
+  clear() {
+    for (const f of this.list) f.g.visible = false;
+    this.list = [];
+  }
+  watch({ land, water }) {
+    this.clear();
+    const spots = [SPOTS[1], SPOTS[3], SPOTS[2], SPOTS[0]];
+    const dry = land.map((id) => id === 'penguin' ? draw('ld-lookout-penguin', PENGUINS, 'penguin-map') : id);
+    this.list = [...dry.map((id, i) => this.place(id, spots[i])), ...water.map((id, i) => this.place(id, POOL[i], true))];
+  }
   // a new crowd: four on the grass, one of them always the penguin, and two in the water
   deal() {
     for (const f of this.list) f.g.visible = false;
@@ -58,7 +75,12 @@ export class Friends {
   place(id, { x, z }, swim = false) {
     const d = FRIENDS[id]; let g = this.made[id]; if (!g) { g = this.made[id] = build(id); this.scene.add(g); }
     const y = swim ? 0 : groundHeight(x, z), size = d.size || 1, turn = Math.atan2(PERCH.x - x, PERCH.z - z) + 0.35 + (d.side || 0);
-    g.visible = true; g.position.set(x, y, z); g.scale.setScalar(size); g.rotation.y = turn; return { ...d, id, size, x, y, z, g, turn, swim, found: false, hopT: 9, top: new THREE.Vector3(x, d.h, z) };
+    const head = g.userData.head;
+    g.userData.restHead ??= head.position.clone();
+    head.position.copy(g.userData.restHead);
+    g.userData.arms?.forEach((arm) => { arm.rotation.z = 0; });
+    g.visible = true; g.position.set(x, y, z); g.scale.setScalar(size); g.rotation.set(0, turn, 0);
+    return { ...d, id, size, x, y, z, g, turn, swim, found: false, hopT: 9, top: new THREE.Vector3(x, d.h, z) };
   }
   update(dt, t) {
     for (const f of this.list) {
@@ -66,8 +88,38 @@ export class Friends {
       f.g.position.y = f.y + (f.swim ? 0.05 * Math.sin(t * 1.4 + f.x) : 0) + k * 0.9; f.g.scale.set(z, z * (1 + 0.012 * Math.sin(t * 1.7 + f.x)), z);
       f.g.rotation.y = f.turn - (f.hopT < 3 ? 0.35 : 0) + (f.id.startsWith('penguin') ? 0.5 * Math.sin(t * 0.8) : 0);
       f.g.userData.head.rotation.set(0.07 * Math.sin(t * 1.1 + f.z), 0.22 * Math.sin(t * 0.6 + f.x), 0);
+      if (f.motion) moveFriend(f, dt);
     }
   }
+}
+
+function moveFriend(f, dt) {
+  const g = f.g, head = g.userData.head;
+  f.motionTime = Math.min(1.8, f.motionTime + dt);
+  const t = f.motionTime, arc = Math.sin(Math.PI * t / 1.8), shake = Math.sin(t * 20) * arc;
+  g.position.x = f.x;
+  g.position.z = f.z;
+  g.rotation.z = 0;
+  head.position.copy(g.userData.restHead);
+  switch (f.motion) {
+    case 'stretch': g.scale.y *= 1 + arc * 0.1; head.rotation.x -= arc * 0.3; break;
+    case 'spray': head.rotation.x -= arc * 0.52; break;
+    case 'turn': g.rotation.y += arc * 1.8; break;
+    case 'surface': g.position.y += arc * 0.93; break;
+    case 'peek': g.position.y -= arc * 0.52; break;
+    case 'nod': head.rotation.x += shake * 0.22; break;
+    case 'dash': g.position.z += arc * 2.9; g.rotation.y += arc * 1.7; g.position.y += Math.abs(shake) * 0.19; break;
+    case 'stand': g.scale.y *= 1 + arc * 0.16; head.rotation.y += arc * 0.75; break;
+    case 'tuck': head.position.z -= arc * 0.61; head.position.y -= arc * 0.24; break;
+    case 'dip': g.rotation.z += arc * 0.58; head.rotation.x += arc * 0.65; break;
+    case 'wiggle':
+      if (g.userData.arms) g.userData.arms.forEach((arm, i) => { arm.rotation.z = Math.sin(t * 11 + i) * arc * 0.28; });
+      else g.rotation.z += shake * 0.15;
+      break;
+    case 'squish': g.scale.y *= 1 - arc * 0.29; g.scale.x *= 1 + arc * 0.25; break;
+    case 'melt': g.scale.y *= 1 - arc * 0.9; break;
+  }
+  if (t >= 1.8) f.motion = '';
 }
 
 // ---------- visitors who can smell dinner ----------

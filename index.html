@@ -8,8 +8,8 @@
 <style>
   :root { --pink: #ff5fa8; --ink: #4a2a18; --soft: #96694a; --moon: #ffe9b8; --night: #f3c069; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); font-family: ui-rounded, "Nunito", "Trebuchet MS", system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: none; }
-  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); font-family: ui-rounded, "Nunito", "Trebuchet MS", system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   [hidden] { display: none !important; }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   button:focus-visible { outline: 4px solid #ffd23f; outline-offset: 3px; }
@@ -30,6 +30,7 @@
   .big button:active, #act:active { transform: translateY(3px); }
   .big small { color: #fff; font-size: 14px; }
   #play { background: #e03b8b; min-width: 200px; }
+  #watch-play { background: #246740; }
   .row { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 14px; flex-wrap: wrap; }
   .row > button, #lang button { min-height: 46px; border-radius: 999px; background: #fbe9c8; font-weight: 700; padding: 8px 16px; font-size: 16px; }
   #lang { display: flex; gap: 4px; background: #fbe9c8; border-radius: 999px; padding: 3px; } #lang button { min-height: 40px; }
@@ -91,6 +92,78 @@
   @keyframes nudge { to { transform: scale(1.25); } }
   @media (max-height: 520px) and (orientation: landscape) { #meter { left: auto; right: 12px; transform: none; gap: 3px; padding: 6px; } #meter i { width: 28px; height: 28px; font-size: 18px; } #fact.slim { top: 12px; left: 84px; right: auto; width: calc(100% - 370px); max-width: 440px; transform: none; animation: none; } }
   @media (prefers-reduced-motion: reduce) { #hint, #fact { animation: none; } }
+
+  #animal-spots { position: absolute; inset: 0; }
+  #animal-spots button {
+    position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+    background: #fff3cc; width: 44px; height: 44px; border: 3px solid #fff9e6; border-radius: 50%;
+    box-shadow: 0 3px 12px #53330a66; color: #64431c; font-size: 22px; font-weight: 900;
+  }
+  #animal-spots .found { background: #f3fae7; border-color: #b4d7a2; }
+  #animal-spots .clue { outline: 4px solid #ffd23f; outline-offset: 3px; animation: clue 1s ease-in-out infinite alternate; }
+  @keyframes clue { to { box-shadow: 0 0 24px 6px #ffda65; } }
+  #watch-tools { position: absolute; inset: 0; }
+  #visit-name {
+    position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+    display: flex; align-items: center; gap: 7px; padding: 9px 13px;
+    background: #fff9e9; border-radius: 18px; font-size: 15px; line-height: 1.1;
+  }
+  #visit-name i, .animal-panel i { font-style: normal; font-size: 24px; }
+  .visit-total { color: #315d3f; font-weight: 900; margin-left: 3px; white-space: nowrap; }
+  .watch-actions {
+    position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; padding: 5px; background: #fff5dc; border-radius: 19px;
+  }
+  .watch-actions button, .lookout-buttons button, .lookout-back {
+    min-height: 44px; padding: 7px 10px; white-space: normal; border-radius: 14px; background: #e9f2d9; font-weight: 800;
+  }
+  .watch-actions button { pointer-events: auto; min-width: 75px; font-size: 14px; white-space: nowrap; }
+  #visit-book span { font-size: 12px; color: #315d3f; }
+  .animal-panel {
+    pointer-events: auto; position: absolute; background: #fff9e9; border-radius: 24px;
+    box-shadow: 0 9px 36px #3823166b; border: 2px solid #e8cf99; padding: 12px 14px;
+    overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
+  }
+  .animal-panel h2 { display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 0 45px 5px 0; font-size: 20px; line-height: 1.05; }
+  .animal-panel h2 small { margin-top: 3px; }
+  .animal-panel .close {
+    position: absolute; top: 5px; right: 6px; border-radius: 50%;
+    background: #f5e5c4; width: 44px; height: 44px; font-size: 18px;
+  }
+  #encounter { left: 50%; transform: translateX(-50%); bottom: max(106px, calc(env(safe-area-inset-bottom) + 99px)); width: min(440px, calc(100% - 24px)); max-height: 57%; }
+  .animal-fact, .quiz-reply { margin: 6px 0 9px; font-size: 15px; line-height: 1.24; }
+  .animal-fact small, .quiz-reply small { font-size: .88em; margin-top: 3px; }
+  .lookout-buttons { display: flex; gap: 6px; }
+  .lookout-buttons button { flex: 1; padding-inline: 5px; font-size: 13px; line-height: 1.14; }
+  .lookout-buttons i { display: block; margin-bottom: 2px; }
+  .lookout-buttons .right { background: #9cdea9; }
+  .lookout-buttons .tried { background: #f3e5cd; }
+  .lookout-back { margin-top: 6px; background: #f4e7c7; display: inline-flex; gap: 5px; align-items: center; font-size: 13px; }
+  #field-guide { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(470px, calc(100% - 24px)); max-height: 82%; }
+  #guide-pages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 9px; }
+  #guide-pages > * { min-height: 44px; display: grid; place-items: center; background: #efe7d2; border-radius: 11px; font-size: 23px; color: #705432; }
+  #guide-pages button { background: #e1efc9; }
+  #guide-fact { margin: 10px 0 0; font-size: 16px; }
+  #guide-fact p { margin: 4px 0 0; }
+  body.portrait #hud:has(#watch-tools:not([hidden])) #hint { bottom: 118px; }
+  body.portrait #visit-name { max-width: calc(100% - 88px); }
+  body.portrait #visit-name small { margin-top: 3px; }
+  @media (orientation: landscape) {
+    #encounter { left: auto; right: 12px; transform: none; width: min(32%, 400px); bottom: 16px; max-height: calc(100% - 86px); }
+    .watch-actions { left: max(12px, env(safe-area-inset-left)); transform: none; }
+    #guide-pages { grid-template-columns: repeat(10, 1fr); }
+    #field-guide { width: min(580px, calc(100% - 24px)); }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #encounter { width: min(40%, 400px); bottom: 12px; max-height: calc(100% - 80px); padding: 8px 12px; }
+    #encounter .animal-fact, #encounter .quiz-reply { margin: 4px 0 6px; font-size: 14px; }
+  }
+  @media (max-width: 400px) {
+    .big { gap: 8px; }
+    .big button { font-size: 18px; padding: 10px 12px; }
+    #play { min-width: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { #animal-spots .clue { animation: none; } }
 </style>
 </head>
 <body data-mode="menu">
@@ -103,6 +176,7 @@
   <div id="cats"></div>
   <div class="big">
     <button id="play">▶ Snig dig!<small>Sneak!</small></button>
+    <button id="watch-play">🌳 Kig ud!<small>Tree lookout</small></button>
   </div>
   <div class="row">
     <button id="bookbtn">📖 Leopardbogen · Leopard book <span id="bookn"></span></button>
@@ -120,6 +194,25 @@
   <div id="paws" hidden><i>🐾</i><i>🐾</i></div>
   <div id="lookarrow" hidden></div>
   <div id="quiz" hidden></div>
+  <div id="animal-spots" hidden></div>
+  <div id="watch-tools" hidden>
+    <div id="visit-name"></div>
+    <div class="watch-actions">
+      <button id="visit-help"></button>
+      <button id="visit-book"></button>
+      <button id="visit-next"></button>
+    </div>
+  </div>
+  <section id="encounter" class="animal-panel" aria-labelledby="encounter-title" hidden>
+    <button id="encounter-close" class="close" aria-label="Luk · Close">✕</button>
+    <h2 id="encounter-title"></h2>
+    <div id="encounter-body"></div>
+  </section>
+  <section id="field-guide" class="animal-panel" aria-labelledby="guide-title" hidden>
+    <button id="guide-close" class="close" aria-label="Luk · Close">✕</button>
+    <h2 id="guide-title"></h2>
+    <div id="guide-pages"></div><div id="guide-fact" aria-live="polite"></div>
+  </section>
 </div>
 
 <div id="book" hidden><div class="card">

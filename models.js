@@ -106,8 +106,20 @@ export const MAKE = {
   octopus() { // eight arms, eight cups of cocoa
     const g = new THREE.Group(), h = new THREE.Group(), pu = '#b48cff'; h.position.set(0, 0.9, 0);
     h.add(mesh([b(pu, 0, 0.45, 0, 0.72, 0.82, 0.7), ...eyes(0.26, 0.35, 0.58, 0.18), s(tube([[-0.18, 0.02, 0.66], [0, -0.07, 0.7], [0.18, 0.02, 0.66]], 0.035), '#6a4bb0', 0, 0, 0, 1)]));
-    const arms = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => { const a = i * 0.785 + 0.39, c = Math.cos(a), d = Math.sin(a), y = 0.95 + 0.35 * (i % 2); return [s(tube([[c * 0.4, 0.5, d * 0.4], [c * 1.1, 0.15, d * 1.1], [c * 1.65, 0.5, d * 1.65], [c * 1.6, y, d * 1.6]], 0.13), pu, 0, 0, 0, 1), s(TUBE, ['#ff5fa8', '#ffd23f', '#5fc8e8', '#ffffff'][i % 4], c * 1.6, y + 0.2, d * 1.6, 0.17, 0.3, 0.17), b('#7a4a32', c * 1.6, y + 0.35, d * 1.6, 0.14, 0.03, 0.14)]; });
-    g.add(h, mesh(arms)); g.userData.head = h; return g;
+    const arms = Array.from({ length: 8 }, (_, i) => {
+      const a = i * Math.PI / 4 + 0.39, y = 0.95 + 0.35 * (i % 2);
+      const arm = mesh([
+        s(tube([[0.4, 0.5, 0], [1.1, 0.15, 0], [1.65, 0.5, 0], [1.6, y, 0]], 0.13), pu, 0, 0, 0, 1),
+        s(TUBE, ['#ff5fa8', '#ffd23f', '#5fc8e8', '#ffffff'][i % 4], 1.6, y + 0.2, 0, 0.17, 0.3, 0.17),
+        b('#7a4a32', 1.6, y + 0.35, 0, 0.14, 0.03, 0.14),
+      ]);
+      const joint = new THREE.Group();
+      joint.rotation.y = -a;
+      joint.add(arm);
+      g.add(joint);
+      return arm;
+    });
+    g.add(h); g.userData = { head: h, arms }; return g;
   },
   duck() { // somebody forgot to pull the plug
     const g = new THREE.Group(), h = new THREE.Group(), y = '#ffd84a'; h.position.set(0, 1.85, 0.55);
